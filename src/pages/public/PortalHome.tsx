@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Baby, Bell, BookOpen, ChevronRight, Heart, Menu, Mic2, Play, Search, Sparkles, Users } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Logo } from '../../components/Logo'
+import { CareSearch } from '../../components/CareSearch'
 import { CityAutocomplete, useDirectorySpecialties } from '../../components/DirectorySearchFields'
 import { cachedPortalArticles, listPortalArticles, listPortalVideos, type PortalArticle, type PortalVideo } from '../../lib/news'
 import { LegalFooter } from './Legal'
@@ -66,6 +67,8 @@ export function PortalHome() {
         <Link to="/sobre">Sobre</Link><Link to="/expediente">Expediente</Link><Link to="/contato">Contato</Link><Link to="/privacidade">Privacidade</Link><Link to="/termos">Termos</Link><Link to="/cookies">Cookies</Link><Link to="/lgpd">LGPD</Link><Link to="/isencao-de-responsabilidade">Isenção</Link>
       </nav>
     </header>
+
+    {!categorySlug&&<div className="portal-content"><CareSearch /></div>}
 
     <section className="portal-search" id="buscar-profissionais">
       <span className="brand-manifesto">Conecta · Acolhe · Transforma</span>
