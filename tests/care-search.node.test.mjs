@@ -2,6 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {interpretCareSearch,rankCareCandidates,summarizeCareSearch} from '../src/lib/careSearch.ts'
 
+test('consulta nutricional genérica só entra com oferta explícita no próprio serviço',()=>{
+  const query=interpretCareSearch('Ajuda com amamentação em Recife, PE')
+  const service={name:'Consulta nutricional',description:'Nutrição para mães durante a amamentação.',modes:[]}
+  const candidate={id:'1',full_name:'Profissional',public_slug:null,specialties:['Consultora de Amamentação'],bio:null,services:[service]}
+  assert.deepEqual(rankCareCandidates([candidate],query),[])
+  service.description='Não oferecemos apoio à amamentação.'
+  assert.deepEqual(rankCareCandidates([candidate],query),[])
+  service.description='Também oferecemos orientação em amamentação.'
+  assert.equal(rankCareCandidates([candidate],query)[0].evidence[0].excerpt,'Também oferecemos orientação em amamentação')
+})
+
 test('resume a busca sem repetir detalhes livres do relato',()=>{
   const query=interpretCareSearch('Sou Maria. Quero apoio no pós-parto online em Recife, PE.')
   assert.equal(summarizeCareSearch(query),'Você procura apoio em pós-parto na região de Recife, PE, com preferência por atendimento online.')

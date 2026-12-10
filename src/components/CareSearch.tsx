@@ -61,9 +61,11 @@ export function CareSearch(){
       {notice}
     </div>
     {matches.length>0&&<h3>Profissionais Premium sugeridas</h3>}
-    {matches.map(({candidate,service})=><article key={candidate.id} className="card">
+    {matches.map(({candidate,service,evidence})=><article key={candidate.id} className="card">
       <h3>{candidate.full_name}</h3>
       <p>Serviço compatível: {service.name||service.description||'Atendimento cadastrado'}</p>
+      <p><strong>Por que sugerimos este perfil?</strong></p>
+      <ul>{evidence.map(item=><li key={item.topic}>{item.topic} · {item.source} do serviço: “{item.excerpt}”</li>)}</ul>
       {(service.modes||[]).length>0&&<p>{service.modes!.map(mode=>modeNames[mode]||mode).join(' · ')}</p>}
       {candidate.specialties?.length>0&&<p>Especialidades informadas: {candidate.specialties.join(' · ')}</p>}
       <Link to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Ver perfil</Link>

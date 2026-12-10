@@ -1,7 +1,9 @@
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 const topics=[
-  {label:'Amamentação',direct:/amament|amamenta|lacta|pega do peito|leite materno|desmame/, affinity:/amament|lacta|desmame/},
-  {label:'Pós-parto',direct:/pos.parto|puerper|depois do parto|apos o parto/, affinity:/pos.parto|puerper|doula/},
+  {label:'Amamentação',direct:/amament|lacta|pega do peito|leite materno|desmame/, affinity:/amament|lacta|desmame/,
+    offer:/\b(?:apoio|orientacao|consultoria|acompanhamento|suporte|assessoria)\s+(?:a|na|em|para|durante|ao|no)\s+(?:(?:a|o)\s+)?(?:amamentacao|lactacao|desmame)\b/},
+  {label:'Pós-parto',direct:/pos.parto|puerper|depois do parto|apos o parto/, affinity:/pos.parto|puerper/,
+    offer:/\b(?:apoio|orientacao|consultoria|acompanhamento|suporte|atendimento)\s+(?:no|em|para|durante|ao)\s+(?:(?:o|as)\s+)?(?:pos.parto|puerper[ao]s?)\b/},
 ]
 const modes=[
   {id:'presencial',pattern:/consultorio|presencial/},
@@ -30,10 +32,18 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
     const qualifications=normalize([...(candidate.specialties||[]),candidate.bio||''].join(' '))
     const matches=candidate.services.flatMap(service=>{
       if(query.modes.length&&!query.modes.some(mode=>service.modes?.includes(mode)))return []
-      const text=normalize(`${service.name||''} ${service.description||''}`)
-      const matched=query.topics.filter(topic=>topic.affinity.test(text))
-      const score=matched.reduce((total,topic)=>total+2+Number(topic.affinity.test(qualifications)),0)
-      return score?[{service,score}]:[]
+      const evidence=query.topics.flatMap(topic=>{
+        const title=service.name?.trim()||''
+        if(topic.affinity.test(normalize(title))&&!/\b(?:nao|sem|exceto)\b/.test(normalize(title)))
+          return [{topic:topic.label,source:'nome',excerpt:title,score:4+Number(topic.affinity.test(qualifications))}]
+        const excerpt=service.description?.split(/[.!?;\n]+/).map(line=>line.trim()).find(line=>{
+          const text=normalize(line)
+          return !/\b(?:nao|sem|exceto|encaminh\w*)\b/.test(text)&&topic.offer.test(text)
+        })
+        return excerpt?[{topic:topic.label,source:'descrição',excerpt,score:2+Number(topic.affinity.test(qualifications))}]:[]
+      })
+      const score=evidence.reduce((total,item)=>total+item.score,0)
+      return score?[{service,score,evidence}]:[]
     }).sort((a,b)=>b.score-a.score)
     if(matches.length)return [{candidate,...matches[0]}]
     return []
