@@ -1,0 +1,28 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {interpretCareSearch,rankCareCandidates,summarizeCareSearch} from '../src/lib/careSearch.ts'
+
+test('resume a busca sem repetir detalhes livres do relato',()=>{
+  const query=interpretCareSearch('Sou Maria. Quero apoio no pós-parto online em Recife, PE.')
+  assert.equal(summarizeCareSearch(query),'Você procura apoio em pós-parto na região de Recife, PE, com preferência por atendimento online.')
+})
+
+test('interpreta necessidade, modalidade e cidade com UF no mesmo campo',()=>{
+  const result=interpretCareSearch('Preciso de apoio no pós-parto em casa, em São Paulo, SP.')
+  assert.equal(result.city,'São Paulo')
+  assert.equal(result.uf,'SP')
+  assert.deepEqual(result.modes,['domiciliar'])
+  assert.equal(result.topics[0].label,'Pós-parto')
+  assert.deepEqual(interpretCareSearch('Quero um pediatra em São Paulo, SP').topics,[])
+})
+
+test('a modalidade precisa estar no mesmo serviço compatível',()=>{
+  const query=interpretCareSearch('Ajuda para amamentar online em Recife, PE')
+  const candidate={id:'1',full_name:'Profissional',public_slug:null,specialties:['Consultora de Amamentação'],bio:null,services:[
+    {name:'Consultoria de amamentação',description:null,modes:['presencial']},
+    {name:'Outro atendimento',description:null,modes:['online']},
+  ]}
+  assert.deepEqual(rankCareCandidates([candidate],query),[])
+  candidate.services[0].modes.push('online')
+  assert.equal(rankCareCandidates([candidate],query)[0].service.name,'Consultoria de amamentação')
+})

@@ -589,6 +589,12 @@ export async function getDirectoryProfessional(id:string) {
   return data as DirectoryProfessional|null
 }
 
+export async function searchPremiumCareCity(city:string,uf:string) {
+  const {data,error}=await client().rpc('search_premium_care_city',{requested_city:city,requested_uf:uf})
+  if(error)throw error
+  return (data??[]) as import('./careSearch').CareCandidate[]
+}
+
 export async function listMarketplaceProfessionals(specialty='',city='') {
   const db=client()
   const directoryPromise=(async()=>{
