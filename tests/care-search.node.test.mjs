@@ -2,6 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {interpretCareSearch,rankCareCandidates,summarizeCareSearch} from '../src/lib/careSearch.ts'
 
+test('encontra serviço novo sem depender das duas categorias iniciais',()=>{
+  const query=interpretCareSearch('Preciso de fisioterapia pélvica em Recife, PE')
+  assert.equal(query.topics.length,0)
+  const candidate={id:'2',full_name:'Profissional',public_slug:null,specialties:[],bio:null,services:[
+    {name:'Fisioterapia pélvica',description:null,modes:['presencial']},
+  ]}
+  assert.equal(rankCareCandidates([candidate],query)[0].evidence[0].excerpt,'Fisioterapia pélvica')
+  assert.deepEqual(rankCareCandidates([candidate],interpretCareSearch('Fisioterapia pélvica online em Recife, PE')),[])
+})
+
 test('consulta nutricional genérica só entra com oferta explícita no próprio serviço',()=>{
   const query=interpretCareSearch('Ajuda com amamentação em Recife, PE')
   const service={name:'Consulta nutricional',description:'Nutrição para mães durante a amamentação.',modes:[]}

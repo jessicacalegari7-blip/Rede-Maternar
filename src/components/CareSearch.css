@@ -1,0 +1,8 @@
+.care-search{padding:clamp(1.25rem,4vw,3rem);border:1px solid #d9c799;background:linear-gradient(145deg,#fffdf8,#eef4ee);border-radius:24px;color:#0d2b23}
+.care-search h2{font-size:clamp(1.5rem,4vw,2.5rem);line-height:1.15;margin:.75rem 0}
+.care-search-eyebrow,.care-search-actions,.care-search-examples{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+.care-search-eyebrow{color:#775821;font-weight:700}
+.care-search-actions,.care-search-examples{margin-top:.8rem}
+.care-search textarea{width:100%;min-height:5rem;background:#fff;font-size:1rem}
+.care-search article{margin-top:.75rem;background:#fff}
+@media(max-width:480px){.care-search-actions>.btn{flex:1;justify-content:center}.care-search-examples>.btn{white-space:normal;text-align:left}}

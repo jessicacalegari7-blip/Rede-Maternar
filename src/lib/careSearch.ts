@@ -1,4 +1,7 @@
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+const ignored=new Set('preciso quero gostaria ajuda atendimento consulta profissional profissionais para pela pelo com sem minha meu meus sua seu uma umas uns dos das aos nas nos que tem tenho esta estou quem como perto cidade presencial consultorio online videochamada domicilio domiciliar casa'.split(' '))
+const terms=(value:string)=>[...new Set((normalize(value).match(/[a-z]{3,}/g)||[]).filter(word=>!ignored.has(word)).map(word=>word.replace(/s$/,'')))]
+const overlaps=(left:string[],right:string[])=>left.filter(word=>right.some(other=>other===word||(word.length>=6&&other.length>=6&&other.slice(0,-1)===word.slice(0,-1))))
 const topics=[
   {label:'Amamentação',direct:/amament|lacta|pega do peito|leite materno|desmame/, affinity:/amament|lacta|desmame/,
     offer:/\b(?:apoio|orientacao|consultoria|acompanhamento|suporte|assessoria)\s+(?:a|na|em|para|durante|ao|no)\s+(?:(?:a|o)\s+)?(?:amamentacao|lactacao|desmame)\b/},
@@ -16,7 +19,7 @@ export function interpretCareSearch(input:string){
   const marker=markers.at(-1)
   const locality=marker&&input.slice(marker.index!+marker[0].length).match(/^([\p{L}][\p{L} .'-]{1,74}?)(?:\s*[,/-]\s*([A-Za-z]{2}))?\s*[.!?]?$/iu)
   const need=normalize(locality?input.slice(0,marker!.index):input)
-  return {city:locality?.[1].trim()||'',uf:locality?.[2].toUpperCase()||'',topics:topics.filter(topic=>topic.direct.test(need)),modes:modes.filter(mode=>mode.pattern.test(need)).map(mode=>mode.id)}
+  return {city:locality?.[1].trim()||'',uf:locality?.[2].toUpperCase()||'',topics:topics.filter(topic=>topic.direct.test(need)),keywords:terms(need),modes:modes.filter(mode=>mode.pattern.test(need)).map(mode=>mode.id)}
 }
 
 export type CareCandidate={id:string; full_name:string; public_slug:string|null; specialties:string[]; bio:string|null; services:{name:string|null; description:string|null; modes:string[]|null}[]}
@@ -24,7 +27,8 @@ export type CareCandidate={id:string; full_name:string; public_slug:string|null;
 export function summarizeCareSearch(query:ReturnType<typeof interpretCareSearch>){
   const labels:Record<string,string>={presencial:'no consultório',online:'online',domiciliar:'a domicílio'}
   const preference=query.modes.map(mode=>labels[mode]).join(' ou ')
-  return `Você procura apoio em ${query.topics.map(topic=>topic.label.toLowerCase()).join(' e ')} na região de ${query.city}, ${query.uf}${preference?`, com preferência por atendimento ${preference}`:''}.`
+  const context=query.topics.length?`apoio em ${query.topics.map(topic=>topic.label.toLowerCase()).join(' e ')}`:'serviços relacionados ao que você descreveu'
+  return `Você procura ${context}${query.city?` na região de ${query.city}, ${query.uf}`:' sem informar uma localidade'}${preference?`, com preferência por atendimento ${preference}`:''}.`
 }
 
 export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<typeof interpretCareSearch>){
@@ -42,7 +46,16 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
         })
         return excerpt?[{topic:topic.label,source:'descrição',excerpt,score:2+Number(topic.affinity.test(qualifications))}]:[]
       })
-      const score=evidence.reduce((total,item)=>total+item.score,0)
+      if(!query.topics.length){
+        const title=service.name?.trim()||''
+        const hits=overlaps(query.keywords,terms(title))
+        if(hits.length)evidence.push({topic:'Termos em comum',source:'nome',excerpt:title,score:3*hits.length})
+        else{
+          const excerpt=service.description?.split(/[.!?;\n]+/).map(line=>line.trim()).find(line=>! /\b(?:nao|sem|exceto|encaminh\w*)\b/.test(normalize(line))&&overlaps(query.keywords,terms(line)).length>=2)
+          if(excerpt)evidence.push({topic:'Termos em comum',source:'descrição',excerpt,score:2})
+        }
+      }
+      const score=evidence.reduce((total,item)=>total+item.score,0)+(evidence.length&&!query.topics.length?overlaps(query.keywords,terms(qualifications)).length:0)
       return score?[{service,score,evidence}]:[]
     }).sort((a,b)=>b.score-a.score)
     if(matches.length)return [{candidate,...matches[0]}]
