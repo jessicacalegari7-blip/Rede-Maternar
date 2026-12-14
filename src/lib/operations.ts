@@ -590,9 +590,16 @@ export async function getDirectoryProfessional(id:string) {
 }
 
 export async function searchPremiumCareCity(city:string,uf:string) {
-  const {data,error}=await client().rpc('search_premium_care_city',{requested_city:city,requested_uf:uf})
+  const {data,error}=await client().rpc('search_premium_care_city',{requested_city:city,requested_uf:uf}).abortSignal(AbortSignal.timeout(8000))
   if(error)throw error
   return (data??[]) as import('./careSearch').CareCandidate[]
+}
+
+export async function listCareProfilePhotos(ids:string[]){
+  if(!ids.length)return {}
+  const {data,error}=await client().from('marketplace_professionals').select('id,profile_image_url').in('id',ids).abortSignal(AbortSignal.timeout(5000))
+  if(error)throw error
+  return Object.fromEntries((data??[]).map(row=>[row.id,publicImageUrl(row.profile_image_url,160)]))
 }
 
 export async function listMarketplaceProfessionals(specialty='',city='') {

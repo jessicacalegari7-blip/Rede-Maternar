@@ -30,3 +30,9 @@
 .care-user-message{margin-bottom:1rem;padding:.75rem 1rem;border-radius:12px;background:#f6eedb;overflow-wrap:anywhere}
 .care-user-message p{margin:.25rem 0 0}
 .care-conversation form{margin-top:1rem}
+.care-profile-header{display:flex;align-items:center;gap:.85rem}
+.care-profile-header h3{margin:.35rem 0 0}
+.care-profile-avatar{position:relative;display:grid;place-items:center;flex:0 0 64px;height:64px;overflow:hidden;border-radius:50%;background:#f6eedb;color:#0d2b23;font-weight:700}
+.care-profile-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.care-search-loading{display:flex;align-items:center;gap:.55rem}
+@media(prefers-reduced-motion:no-preference){.care-search-loading svg{animation:care-spin .85s linear infinite}@keyframes care-spin{to{transform:rotate(360deg)}}}

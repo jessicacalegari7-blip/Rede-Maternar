@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Mic, Send, Sparkles } from 'lucide-react'
+import { Crown, LoaderCircle, Mic, Send, Sparkles } from 'lucide-react'
 import './CareSearch.css'
-import { interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt } from '../lib/careSearch'
+import { resolveCareTurn, interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt } from '../lib/careSearch'
 import { cachedPortalArticles, getPortalArticle, listPortalArticles } from '../lib/news'
-import { searchPremiumCareCity } from '../lib/operations'
+import { listCareProfilePhotos, searchPremiumCareCity } from '../lib/operations'
 
 type Speech = {lang:string; start():void; abort():void; onend:()=>void; onerror:()=>void; onresult:(event:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void}
 type SpeechWindow = Window & {SpeechRecognition?:new()=>Speech;webkitSpeechRecognition?:new()=>Speech}
@@ -12,7 +12,7 @@ const modeNames:Record<string,string>={presencial:'Consultório',online:'Online'
 
 export function CareSearch({home=false}:{home?:boolean}){
   const Heading=home?'h1':'h2'
-  const [context,setContext]=useState('')
+  const [context,setContext]=useState<ReturnType<typeof interpretCareSearch>|null>(null)
   const [awaitingCity,setAwaitingCity]=useState(false)
   const [input,setInput]=useState('')
   const [submitted,setSubmitted]=useState('')
@@ -45,6 +45,14 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [notice,setNotice]=useState('')
   const [summary,setSummary]=useState('')
   const [matches,setMatches]=useState<ReturnType<typeof rankCareCandidates>>([])
+  const [photos,setPhotos]=useState<Record<string,string|null|undefined>>({})
+  useEffect(()=>{
+    if(!matches.length)return
+    let active=true
+    void listCareProfilePhotos(matches.map(({candidate})=>candidate.id))
+      .then(data=>{if(active)setPhotos(previous=>({...previous,...data}))}).catch(()=>{})
+    return()=>{active=false}
+  },[matches])
   const [alternatives,setAlternatives]=useState(false)
   const speech=useRef<Speech|null>(null)
   useEffect(()=>()=>speech.current?.abort(),[])
@@ -66,10 +74,10 @@ export function CareSearch({home=false}:{home?:boolean}){
     {lastMessage&&<div className="care-user-message"><strong>Você</strong><p>{lastMessage}</p></div>}
     <div role="status">
       {submitted&&<strong>Assistente MaterPlace</strong>}
-      {busy&&<p>Consultando profissionais Premium…</p>}
+      {busy&&<p className="care-search-loading"><LoaderCircle size={17} aria-hidden="true"/> Buscando profissionais Premium…</p>}
       {summary&&<><h3>Resumo da sua busca</h3><p>{summary}</p></>}
       {notice&&<p>{notice}</p>}
-      {summary&&!busy&&<small>Para refinar, escreva “online”, “presencial” ou “a domicílio”.</small>}
+      {summary&&!busy&&<small>Para refinar, escolha outra modalidade ou escreva uma nova necessidade.</small>}
     </div>
     {summary&&<section className="care-search-reading" aria-label="O que dizem as matérias da MaterPlace" aria-busy={readingBusy}>
       <h3>O que dizem as matérias da MaterPlace</h3>
@@ -77,10 +85,16 @@ export function CareSearch({home=false}:{home?:boolean}){
     </section>}
     {matches.length>0&&<h3>{alternatives?'Alternativas locais em outras modalidades':'Profissionais Premium sugeridas'}</h3>}
     {matches.map(({candidate,service,evidence})=><article key={candidate.id} className="card">
-      <h3>{candidate.full_name}</h3>
+      <div className="care-profile-header">
+        <span className="care-profile-avatar" aria-hidden="true">
+          {candidate.full_name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('')}
+          {photos[candidate.id]&&<img src={photos[candidate.id]||undefined} alt="" width={64} height={64} loading="lazy" onError={()=>setPhotos(previous=>({...previous,[candidate.id]:null}))}/>}
+        </span>
+        <div><span className="premium-profile-badge"><Crown size={15} aria-hidden="true"/> Perfil Premium</span><h3>{candidate.full_name}</h3></div>
+      </div>
       <p>Serviço compatível: {service.name||service.description||'Atendimento cadastrado'}</p>
       <p><strong>Por que sugerimos este perfil?</strong></p>
-      <ul>{evidence.map(item=><li key={item.topic}>{item.topic} · {item.source} do serviço: “{item.excerpt}”</li>)}</ul>
+      <ul>{evidence.map(item=><li key={item.topic}>{item.topic} · {item.source==='especialidade cadastrada'?item.source:item.source+' do serviço'}: “{item.excerpt}”</li>)}</ul>
       {(service.modes||[]).length>0&&<p>{service.modes!.map(mode=>modeNames[mode]||mode).join(' · ')}</p>}
       {candidate.specialties?.length>0&&<p>Especialidades informadas: {candidate.specialties.join(' · ')}</p>}
       <Link className="btn btn-primary" to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Conhecer profissional</Link>
@@ -90,25 +104,18 @@ export function CareSearch({home=false}:{home?:boolean}){
       if(busy||listening||!input.trim())return
       const message=input.trim()
       setLastMessage(message)
-      const skipCity=/^(?:online|sem cidade)[.!]?$/i.test(message)
-      if(awaitingCity&&!skipCity&&!/^(?:moro em\s+)?[\p{L}][\p{L} .'-]{1,74},\s*[A-Za-z]{2}[.!]?$/iu.test(message)){
-        setNotice('Responda com cidade e UF (por exemplo, “São Paulo, SP”) ou “online” para buscar sem cidade.')
-        return
-      }
-      const refinement=/^(?:(?:prefiro|quero|somente|apenas)\s+)?(?:online|presencial|a domicílio)[.!]?$/i.test(message)
-      const full=awaitingCity?(skipCity?context:`moro em ${message.replace(/^moro em\s+/i,'').replace(/[.!]$/,'')} e ${context}`):refinement&&context?`${message.replace(/[.!]$/,'')}. ${context}`:message
-      const query=interpretCareSearch(full)
-      setSubmitted(full);setMatches([]);setAlternatives(false);setSummary('');setInput('')
+      const {query,askCity,refined}=resolveCareTurn(message,context,awaitingCity)
+      if(!refined)setSubmitted(message)
+      setMatches([]);setAlternatives(false);setSummary('');setInput('')
       if(!query.topics.length&&!query.keywords.length){setNotice('Conte um pouco sobre o atendimento que você procura.');return}
-      if(!query.city&&!awaitingCity){
-        setContext(full);setAwaitingCity(true)
-        setNotice('Em qual cidade você gostaria de ser atendida? Escreva cidade e UF, por exemplo, “São Paulo, SP”. Se preferir, responda “online”.')
+      setContext(query);setAwaitingCity(askCity)
+      if(askCity){
+        setNotice('Em qual cidade você gostaria de ser atendida? Escreva cidade e UF, ou responda “online”.')
         return
       }
-      setAwaitingCity(false);setContext(full)
       const {city,uf}=query
       const onlineOnly=!city
-      const effective={...query,modes:onlineOnly?['online']:refinement?interpretCareSearch(message).modes:query.modes}
+      const effective={...query,modes:onlineOnly?['online']:query.modes}
       setSummary(summarizeCareSearch(effective))
       setBusy(true);setNotice('')
       try{
@@ -131,10 +138,13 @@ export function CareSearch({home=false}:{home?:boolean}){
     }}>
       <div className="care-prompt">
         <textarea aria-label="Sua cidade e como podemos ajudar" rows={2} maxLength={500} value={input} onChange={event=>setInput(event.target.value)} placeholder={awaitingCity?'Ex: São Paulo, SP ou online':'Ex: Moro em São Paulo e meu bebê de 4 meses está com dificuldade na amamentação e refluxo...'}/>
-        <button className="btn btn-primary" aria-label="Enviar mensagem" disabled={busy||listening||!input.trim()}><Send size={18}/></button>
+        <button type="submit" className="btn btn-primary" aria-label="Enviar mensagem" disabled={busy||listening||!input.trim()}><Send size={18}/></button>
       </div>
       <a className="care-search-help" href="#buscar-profissionais">Se preferir, você pode buscar diretamente pelo profissional e cidade no campo de busca logo abaixo.</a>
       <div className="care-search-actions">
+      {!busy&&!listening&&(awaitingCity||summary)&&<div className="care-search-actions" aria-label="Sugestões de resposta">
+        {(awaitingCity?['Online']:['Online','Presencial','A domicílio']).map(option=><button key={option} type="button" className="btn btn-secondary btn-small" onClick={()=>setInput(option)}>{awaitingCity?'Buscar online sem cidade':option}</button>)}
+      </div>}
       {Recognition&&<>{!voiceConsent&&<button className="btn btn-secondary" type="button" disabled={busy} onClick={()=>setVoiceConsent(true)}><Mic size={17}/> Falar</button>}
         {listening&&<span role="status">Ouvindo…</span>}
         {voiceConsent&&!listening&&<p>O reconhecimento de voz pode enviar áudio ao provedor do seu navegador. Evite nomes e detalhes íntimos. <button className="btn btn-secondary" type="button" disabled={busy} onClick={startVoice}>Concordo, ativar microfone</button></p>}

@@ -19,6 +19,9 @@ export function relatedCareArticles<T extends {title:string;category:string;exce
     .sort((a,b)=>b.score-a.score).slice(0,3)
 }
 const topics=[
+  {label:'Nutrição infantil',direct:/\b(?:nutricion(?:ista[s]?|al|ais)|nutricao)\s+(?:materno[- ]?)?infanti(?:l|s)\b/,
+    affinity:/\b(?:nutricion(?:ista[s]?|al|ais)|nutricao)\s+(?:materno[- ]?)?infanti(?:l|s)\b/,
+    offer:/\b(?:consulta|avaliacao|acompanhamento|orientacao)\s+(?:nutricional|de nutricao)\s+(?:infantil|para (?:bebes|criancas))\b/},
   {label:'Linguagem infantil',direct:/\b(?:fala (?:muito )?pouco|nao fala|atraso (?:na|de) fala|linguagem infantil)\b/,
     affinity:/\b(?:linguagem infantil|desenvolvimento da fala|avaliacao (?:da|de) fala|fonoaudiolog\w* infantil)\b/,
     offer:/\b(?:avaliacao|terapia|acompanhamento)\s+(?:da|de|do|em)\s+(?:linguagem infantil|fala|comunicacao infantil)\b/},
@@ -41,12 +44,29 @@ export function interpretCareSearch(input:string){
   }
   const markers=[...input.matchAll(/\b(?:moro em\s+|cidade\s*:\s*|em\s+)/giu)]
   const marker=markers.at(-1)
-  const locality=marker&&input.slice(marker.index!+marker[0].length).match(/^([\p{L}][\p{L} .'-]{1,74}?)(?:\s*[,/-]\s*([A-Za-z]{2}))?\s*[.!?]?$/iu)
+  const locationTail=marker&&input.slice(marker.index!+marker[0].length)
+  const locality=locationTail&&!/^(?:casa|domicilio|consultorio|amamentacao|nutricao)\s*[.!?]?$/i.test(normalize(locationTail))?locationTail.match(/^([\p{L}][\p{L} .'-]{1,74}?)(?:\s*[,/-]\s*([A-Za-z]{2}))?\s*[.!?]?$/iu):null
   const need=normalize(locality?input.slice(0,marker!.index):input)
-  return {city:locality?.[1].trim()||'',uf:locality?.[2].toUpperCase()||'',topics:topics.filter(topic=>topic.direct.test(need)),keywords:terms(need),modes:modes.filter(mode=>mode.pattern.test(need)).map(mode=>mode.id)}
+  return {city:locality?.[1].trim()||'',uf:locality?.[2]?.toUpperCase()||'',topics:topics.filter(topic=>topic.direct.test(need)),keywords:terms(need),modes:modes.filter(mode=>mode.pattern.test(need)).map(mode=>mode.id)}
 }
 
 export type CareCandidate={id:string; full_name:string; public_slug:string|null; specialties:string[]; bio:string|null; services:{name:string|null; description:string|null; modes:string[]|null}[]}
+
+type CareQuery=ReturnType<typeof interpretCareSearch>
+export function resolveCareTurn(message:string,previous:CareQuery|null,awaitingCity:boolean){
+  const input=message.trim().replace(/[.!?]+$/,'')
+  const simple=normalize(input)
+  const mode=simple.match(/^(?:(?:prefiro|quero|somente|apenas|e)\s+)?(?:(?:apoio|atendimento)\s+)?(online|presencial|a domicilio|em casa)$/)?.[1]
+  const withoutCity=simple==='sem cidade'||(awaitingCity&&mode==='online')
+  const place=input.match(/^(?:(moro em|em|cidade:)\s*)?([\p{L}][\p{L} .'-]{1,74})(?:\s*[,/-]\s*([A-Za-z]{2}))?$/iu)
+  const query=interpretCareSearch(input)
+  if(previous&&withoutCity)return {query:{...previous,city:'',uf:'',modes:['online']},askCity:false,refined:true}
+  if(previous&&mode)return {query:{...previous,modes:[mode==='a domicilio'||mode==='em casa'?'domiciliar':mode]},askCity:!previous.city&&mode!=='online',refined:true}
+  if(previous&&place&&!query.topics.length&&!query.modes.length&&(place[1]||place[3]||(awaitingCity&&/^\p{Lu}/u.test(place[2])&&!/^(?:quero|preciso|busco|meu|minha|gostaria)\b/i.test(place[2])&&place[2].trim().split(/\s+/).length<=4))){
+    return {query:{...previous,city:place[2].trim(),uf:place[3]?.toUpperCase()||''},askCity:false,refined:true}
+  }
+  return {query,askCity:!query.city&&!query.modes.includes('online'),refined:false}
+}
 
 export function summarizeCareSearch(query:ReturnType<typeof interpretCareSearch>){
   const labels:Record<string,string>={presencial:'no consultório',online:'online',domiciliar:'a domicílio'}
@@ -68,7 +88,10 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
           const text=normalize(line)
           return !/\b(?:nao|sem|exceto|encaminh\w*)\b/.test(text)&&topic.offer.test(text)
         })
-        return excerpt?[{topic:topic.label,source:'descrição',excerpt,score:2+Number(topic.affinity.test(qualifications))}]:[]
+        if(excerpt)return [{topic:topic.label,source:'descrição',excerpt,score:2+Number(topic.affinity.test(qualifications))}]
+        const specialty=topic.label==='Nutrição infantil'&&candidate.specialties?.find(name=>topic.affinity.test(normalize(name)))
+        return specialty&&/\b(?:nutricional|nutricao|nutricionista)\b/.test(normalize(title))
+          ?[{topic:topic.label,source:'especialidade cadastrada',excerpt:specialty,score:2}]:[]
       })
       if(!query.topics.length){
         const title=service.name?.trim()||''

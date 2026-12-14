@@ -1,6 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {interpretCareSearch,rankCareCandidates,rankLocalCareAlternatives,summarizeCareSearch,relatedCareArticles,editorialCareExcerpt} from '../src/lib/careSearch.ts'
+import {interpretCareSearch,rankCareCandidates,rankLocalCareAlternatives,summarizeCareSearch,relatedCareArticles,editorialCareExcerpt,resolveCareTurn} from '../src/lib/careSearch.ts'
+
+for(const [initial,reply,city,mode,topic,ask] of [
+  ['Amamentação','São Paulo','São Paulo',undefined,'Amamentação',false],
+  ['Amamentação','Recife, PE','Recife',undefined,'Amamentação',false],
+  ['Amamentação','Online.','', 'online','Amamentação',false],
+  ['Amamentação','Quero apoio em casa','', 'domiciliar','Amamentação',true],
+  ['Amamentação','Preciso de nutricionista infantil em São Paulo','São Paulo',undefined,'Nutrição infantil',false],
+  ['Nutricionista infantil online em São Paulo','Presencial','São Paulo','presencial','Nutrição infantil',false],
+  ['Amamentação em Recife, PE','Em Olinda','Olinda',undefined,'Amamentação',false],
+])test(`conversa: ${initial} → ${reply}`,()=>{
+  const first=resolveCareTurn(initial,null,false)
+  const next=resolveCareTurn(reply,first.query,first.askCity)
+  assert.equal(next.query.city,city)
+  assert.equal(next.query.modes[0],mode)
+  assert.equal(next.query.topics[0]?.label,topic)
+  assert.equal(next.askCity,ask)
+})
+
+test('busca de nutricionista infantil em São Paulo usa especialidade e serviço, sem exigir UF',()=>{
+  const query=interpretCareSearch('preciso de nutricionista infantil em São Paulo')
+  assert.equal(query.city,'São Paulo')
+  assert.equal(query.uf,'')
+  const profile={id:'1',full_name:'Teste',public_slug:null,bio:null,specialties:['Nutricionista Infantil'],services:[{name:'Consulta nutricional',description:null,modes:['presencial']}]}
+  assert.equal(rankCareCandidates([profile],query)[0]?.evidence[0].source,'especialidade cadastrada')
+  assert.deepEqual(rankCareCandidates([{...profile,specialties:['Doula']}],query),[])
+})
 
 test('resposta editorial preserva atribuição e exige fonte publicada e relevante',()=>{
   const content='A fonoaudióloga infantil Ana Silva explica como funciona a avaliação de linguagem infantil.'
