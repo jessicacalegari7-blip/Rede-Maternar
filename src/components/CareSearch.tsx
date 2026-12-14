@@ -91,7 +91,6 @@ export function CareSearch({home=false}:{home?:boolean}){
         {voiceConsent&&!listening&&<p>O reconhecimento de voz pode enviar áudio ao provedor do seu navegador. Evite nomes e detalhes íntimos. <button className="btn btn-secondary" type="button" disabled={busy} onClick={startVoice}>Concordo, ativar microfone</button></p>}
         {listening&&<button className="btn btn-secondary" type="button" onClick={()=>speech.current?.abort()}>Cancelar gravação</button>}</>}
       </div>
-      <div className="care-search-examples" aria-label="Exemplos de busca"><span>Experimente:</span>{['Apoio à amamentação online em São Paulo, SP','Acompanhamento pós-parto em Recife, PE','Introdução alimentar em Curitiba, PR'].map(example=><button className="btn btn-secondary btn-small" type="button" disabled={busy||listening} key={example} onClick={()=>setInput(example)}>{example}</button>)}</div>
     </form>
     <p className="muted">Revise o texto antes de buscar. A busca ajuda a encontrar atendimento, mas não substitui avaliação profissional nem atendimento de emergência.</p>
     <div className={submitted?'care-conversation':undefined} role="status">
