@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Crown, LoaderCircle, Mic, Send, Sparkles } from 'lucide-react'
+import { Crown, LoaderCircle, Mic, Send } from 'lucide-react'
 import './CareSearch.css'
 import { resolveCareTurn, interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt } from '../lib/careSearch'
 import { cachedPortalArticles, getPortalArticle, listPortalArticles } from '../lib/news'
@@ -68,8 +68,9 @@ export function CareSearch({home=false}:{home?:boolean}){
     try{recognition.start();setNotice('');setListening(true)}catch{recognition.onend();recognition.onerror()}
   }
   return <section className="card care-search" aria-labelledby="care-search-title">
-    <div className="care-search-brand"><span className="care-search-eyebrow"><Sparkles size={16}/> CONECTA · ACOLHE · TRANSFORMA</span>
-    <Heading id="care-search-title">Digite sua Cidade e Diga como a Materplace pode ajudar vocês e sua família hoje?</Heading></div>
+    <div className="care-search-brand">
+      <Heading id="care-search-title">Em que a Materplace pode te orientar hoje?</Heading>
+    </div>
     <div className={lastMessage?'care-conversation':undefined} aria-label="Conversa com o Assistente MaterPlace">
     {lastMessage&&<div className="care-user-message"><strong>Você</strong><p>{lastMessage}</p></div>}
     <div role="status">

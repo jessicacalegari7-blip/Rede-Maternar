@@ -1,11 +1,9 @@
 .care-search{padding:clamp(.875rem,2vw,1.5rem);border:1px solid #d9c799;background:#fffdf8;border-radius:20px;color:#0d2b23}
-.care-search-eyebrow,.care-search-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
-.care-search-eyebrow{color:#775821;font-weight:700}
+.care-search-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
 .care-search-actions{margin-top:.8rem}
 .care-search textarea{width:100%;min-height:5rem;background:#fff;font-size:1rem}
 .care-search article{margin-top:.75rem;background:#fff}
 .care-search-brand{border-radius:14px;background:linear-gradient(115deg,#f6e8c4,#fff8e9);border:1px solid #e5cf96;text-align:center;padding:clamp(.875rem,2vw,1.4rem);margin-bottom:.8rem}
-.care-search-brand .care-search-eyebrow{justify-content:center;color:#775821;letter-spacing:.08em;font-size:.72rem}
 .care-search-brand{position:relative;isolation:isolate;overflow:hidden}
 .care-search-brand::before,.care-search-brand::after{content:"";position:absolute;z-index:-1;inset-block-end:-18px;width:clamp(70px,17%,180px);height:100%;opacity:.24;pointer-events:none;background:url('/brand/care-botanical.svg') no-repeat center bottom/contain}
 .care-search-brand::before{inset-inline-start:-10px;transform:scaleX(-1)}
@@ -13,7 +11,7 @@
 .care-search-reading{border-top:1px solid #d9c799;margin-top:1.25rem;padding-top:1rem}
 .care-search-reading ul{padding-inline-start:1.2rem;display:grid;gap:.65rem}
 .care-search-reading a{color:#355643;text-decoration:underline;text-underline-offset:.18em}
-.care-search-brand :is(h1,h2){font-size:clamp(1.2rem,2.5vw,1.85rem);line-height:1.25;font-weight:650;color:inherit;margin:.45rem auto 0;max-width:46ch;text-wrap:balance}
+.care-search-brand :is(h1,h2){font-size:clamp(1.2rem,2.5vw,1.85rem);line-height:1.25;font-weight:650;color:inherit;margin:0 auto;max-width:46ch;text-wrap:balance}
 .care-prompt{display:flex;align-items:flex-end;gap:.5rem;background:#fff;border:1px solid #c8ba99;border-radius:20px;padding:.5rem;min-width:0}
 .care-prompt:focus-within{outline:2px solid #56745f;outline-offset:2px}
 .care-prompt textarea{flex:1;min-width:0;min-height:3.2rem;border:0;box-shadow:none;resize:vertical}
@@ -26,7 +24,8 @@
 .care-conversation{margin-top:1rem;padding:1rem;border-radius:16px;background:#fff;border:1px solid #e0d8c8}
 @media(prefers-reduced-motion:no-preference){html:has(.care-search-help){scroll-behavior:smooth}.care-conversation{animation:care-reveal .2s ease-out}@keyframes care-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
 @media(max-width:480px){.care-search-actions>.btn{flex:1;justify-content:center}.care-search-brand::before,.care-search-brand::after{opacity:.13}}
-.portal-home .portal-care-search{padding-block:clamp(.65rem,1.4vw,1.25rem)}
+.portal-home:has(> .portal-care-search) > .portal-topbar{padding-bottom:.5rem}
+.portal-home .portal-care-search{padding-block:.25rem clamp(.65rem,1.4vw,1.25rem)}
 .portal-home .portal-premium-button{min-width:0;white-space:normal;text-align:center;line-height:1.25}
 .portal-home .portal-premium-button svg{flex-shrink:0}
 .care-user-message{margin-bottom:1rem;padding:.75rem 1rem;border-radius:12px;background:#f6eedb;overflow-wrap:anywhere}
