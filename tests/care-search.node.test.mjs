@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {interpretCareSearch,rankCareCandidates,rankLocalCareAlternatives,summarizeCareSearch,relatedCareArticles} from '../src/lib/careSearch.ts'
+import {interpretCareSearch,rankCareCandidates,rankLocalCareAlternatives,summarizeCareSearch,relatedCareArticles,editorialCareExcerpt} from '../src/lib/careSearch.ts'
+
+test('resposta editorial preserva atribuição e exige fonte publicada e relevante',()=>{
+  const content='A fonoaudióloga infantil Ana Silva explica como funciona a avaliação de linguagem infantil.'
+  const article={content,status:'published',isDemo:false}
+  assert.equal(editorialCareExcerpt(article,'Meu filho fala pouco'),content)
+  assert.equal(editorialCareExcerpt(article,'Amamentação'),null)
+  assert.equal(editorialCareExcerpt({...article,status:'draft'},'Linguagem infantil'),null)
+  assert.equal(editorialCareExcerpt({...article,content:'Entenda a avaliação de linguagem infantil.'},'Linguagem infantil'),null)
+})
 
 test('amamentação online sem correspondência preserva alternativa presencial apenas com cidade',()=>{
   const query=interpretCareSearch('Apoio à amamentação online em São Paulo, SP')

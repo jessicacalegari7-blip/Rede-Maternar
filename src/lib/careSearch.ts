@@ -2,8 +2,18 @@ const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/
 const ignored=new Set('preciso quero gostaria ajuda atendimento consulta profissional profissionais para pela pelo com sem minha meu meus sua seu uma umas uns dos das aos nas nos que tem tenho esta estou quem como perto cidade presencial consultorio online videochamada domicilio domiciliar casa'.split(' '))
 const terms=(value:string)=>[...new Set((normalize(value).match(/[a-z]{3,}/g)||[]).filter(word=>!ignored.has(word)).map(word=>word.replace(/s$/,'')))]
 const overlaps=(left:string[],right:string[])=>left.filter(word=>right.some(other=>other===word||(word.length>=6&&other.length>=6&&other.slice(0,-1)===word.slice(0,-1))))
+const editorialTerms=(query:string)=>[...interpretCareSearch(query).keywords,...interpretCareSearch(query).topics.flatMap(topic=>terms(topic.label))]
+export function editorialCareExcerpt(article:{status:string;isDemo:boolean;content:string},query:string){
+  if(article.status!=='published'||article.isDemo)return null
+  const keywords=editorialTerms(query)
+  const attribution=/(?:pediatr[ao]|fonoaudi[oó]log[ao]|nutricionista|fisioterapeuta|enfermeir[ao]|psic[oó]log[ao]|consultor[ao] de amamenta[çc][ãa]o)(?:\s+(?:infantil|pedi[aá]tric[ao]|p[eé]lvic[ao]|obst[eé]tric[ao]|perinatal))?\s+(?:Dr[a.]?\.?\s+)?\p{Lu}[\p{L}'-]+\s+\p{Lu}[\p{L}'-]+/u
+  return article.content.split(/\r?\n\s*\r?\n/).map(p=>p.replace(/\*\*/g,'').trim()).filter(p=>p.length<=650&&!/^\s*(?:#|!|\[|-|>)/.test(p))
+    .filter(p=>attribution.test(p)&&/\b(?:explica|afirma|destaca|ressalta|esclarece|observa|segundo|diz)\b/i.test(p))
+    .map(p=>({text:p,score:overlaps(keywords,terms(p)).length}))
+    .filter(p=>p.score>0).sort((a,b)=>b.score-a.score)[0]?.text??null
+}
 export function relatedCareArticles<T extends {title:string;category:string;excerpt:string;status:string;isDemo:boolean}>(articles:T[],query:string){
-  const keywords=interpretCareSearch(query).keywords
+  const keywords=editorialTerms(query)
   return articles.filter(article=>article.status==='published'&&!article.isDemo)
     .map(article=>({article,score:3*overlaps(keywords,terms(article.title)).length+2*overlaps(keywords,terms(article.category)).length+overlaps(keywords,terms(article.excerpt)).length}))
     .sort((a,b)=>b.score-a.score).slice(0,3)

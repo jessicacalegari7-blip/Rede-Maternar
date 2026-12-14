@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Mic, Send, Sparkles } from 'lucide-react'
 import './CareSearch.css'
-import { interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles } from '../lib/careSearch'
-import { cachedPortalArticles, listPortalArticles } from '../lib/news'
+import { interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt } from '../lib/careSearch'
+import { cachedPortalArticles, getPortalArticle, listPortalArticles } from '../lib/news'
 import { searchPremiumCareCity } from '../lib/operations'
 
 type Speech = {lang:string; start():void; abort():void; onend:()=>void; onerror:()=>void; onresult:(event:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void}
@@ -18,7 +18,26 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [submitted,setSubmitted]=useState('')
   const [articles,setArticles]=useState(cachedPortalArticles)
   useEffect(()=>{let active=true;void listPortalArticles().then(data=>{if(active)setArticles(data)}).catch(()=>{});return()=>{active=false}},[])
-  const reading=relatedCareArticles(articles,submitted)
+  const [editorial,setEditorial]=useState<{title:string;slug:string;text:string}|null>(null)
+  const [readingBusy,setReadingBusy]=useState(false)
+  useEffect(()=>{
+    let active=true
+    setEditorial(null)
+    const sources=relatedCareArticles(articles,submitted).filter(item=>item.score>0)
+    setReadingBusy(sources.length>0)
+    void (async()=>{
+      for(const {article} of sources){
+        try{
+          const full=article.content?article:await getPortalArticle(article.slug)
+          if(!active)return
+          const excerpt=editorialCareExcerpt(full,submitted)
+          if(excerpt){setEditorial({title:full.title,slug:full.slug,text:excerpt});break}
+        }catch{if(!active)return}
+      }
+      if(active)setReadingBusy(false)
+    })()
+    return()=>{active=false}
+  },[articles,submitted])
   const [voiceConsent,setVoiceConsent]=useState(false)
   const [listening,setListening]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -100,6 +119,10 @@ export function CareSearch({home=false}:{home?:boolean}){
       {notice&&<p>{notice}</p>}
       {summary&&!busy&&<small>Para refinar, escreva “online”, “presencial” ou “a domicílio”.</small>}
     </div>
+    {submitted&&<section className="care-search-reading" aria-label="O que dizem as matérias da MaterPlace" aria-busy={readingBusy}>
+      <h3>O que dizem as matérias da MaterPlace</h3>
+      {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><blockquote>{editorial.text}</blockquote><Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:<p>Não encontrei nas matérias consultadas um trecho relacionado com depoimento profissional identificado.</p>}
+    </section>}
     {matches.length>0&&<h3>{alternatives?'Alternativas locais em outras modalidades':'Profissionais Premium sugeridas'}</h3>}
     {matches.map(({candidate,service,evidence})=><article key={candidate.id} className="card">
       <h3>{candidate.full_name}</h3>
@@ -110,10 +133,5 @@ export function CareSearch({home=false}:{home?:boolean}){
       {candidate.specialties?.length>0&&<p>Especialidades informadas: {candidate.specialties.join(' · ')}</p>}
       <Link className="btn btn-primary" to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Conhecer profissional</Link>
     </article>)}
-    <section className="care-search-reading" aria-label="Continue aprendendo">
-      <h3>Continue aprendendo</h3>
-      <p>{reading.some(item=>item.score>0)?'Leituras selecionadas a partir dos termos da sua busca.':'Leia também as publicações recentes da MaterPlace.'}</p>
-      {reading.length?<ul>{reading.map(({article})=><li key={article.id}><Link to={`/noticias/${article.slug}`}>{article.title}</Link></li>)}</ul>:<Link to="/#mais-lidas-parte-2">Explorar matérias da MaterPlace</Link>}
-    </section>
   </section>
 }
