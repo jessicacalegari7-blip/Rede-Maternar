@@ -3,11 +3,11 @@
 .care-search-actions{margin-top:.8rem}
 .care-search textarea{width:100%;min-height:5rem;background:#fff;font-size:1rem}
 .care-search article{margin-top:.75rem;background:#fff}
-.care-search-brand{border-radius:14px;background:linear-gradient(115deg,#f6e8c4,#fff8e9);border:1px solid #e5cf96;text-align:center;padding:clamp(.875rem,2vw,1.4rem);margin-bottom:.8rem}
+.care-search-brand{border-radius:14px;background:linear-gradient(115deg,#dfbb57,#f1d77e);border:1px solid #cba442;color:#0d2b23;text-align:center;padding:clamp(.875rem,2vw,1.4rem) clamp(1.5rem,5vw,4rem);margin-bottom:.8rem}
 .care-search-brand{position:relative;isolation:isolate;overflow:hidden}
-.care-search-brand::before,.care-search-brand::after{content:"";position:absolute;z-index:-1;inset-block-end:-18px;width:clamp(70px,17%,180px);height:100%;opacity:.24;pointer-events:none;background:url('/brand/care-botanical.svg') no-repeat center bottom/contain}
-.care-search-brand::before{inset-inline-start:-10px;transform:scaleX(-1)}
-.care-search-brand::after{inset-inline-end:-10px}
+.care-search-brand::before,.care-search-brand::after{content:"";position:absolute;z-index:-1;inset-block:0;width:clamp(50px,12%,120px);opacity:.22;pointer-events:none;background:#0d2b23;mask:url('/brand/materplace-symbol.png') no-repeat center/contain}
+.care-search-brand::before{inset-inline-start:0}
+.care-search-brand::after{inset-inline-end:0}
 .care-search-reading{border-top:1px solid #d9c799;margin-top:1.25rem;padding-top:1rem}
 .care-search-reading ul{padding-inline-start:1.2rem;display:grid;gap:.65rem}
 .care-search-reading a{color:#355643;text-decoration:underline;text-underline-offset:.18em}
@@ -28,7 +28,10 @@
 .portal-home .portal-care-search{padding-block:.25rem clamp(.65rem,1.4vw,1.25rem)}
 .portal-home .portal-premium-button{min-width:0;white-space:normal;text-align:center;line-height:1.25}
 .portal-home .portal-premium-button svg{flex-shrink:0}
-.care-user-message{margin-bottom:1rem;padding:.75rem 1rem;border-radius:12px;background:#f6eedb;overflow-wrap:anywhere}
+.care-user-message,.care-assistant-message{width:fit-content;max-width:min(90%,48rem);padding:.65rem .9rem;overflow-wrap:anywhere}
+.care-user-message{margin:0 0 .55rem auto;border-radius:14px 14px 4px 14px;background:#e4efdf}
+.care-assistant-message{margin:0 auto .65rem 0;border:1px solid #e4dac4;border-radius:14px 14px 14px 4px;background:#fcf8ee}
+.care-assistant-message p{margin:.3rem 0 0}
 .care-user-message p{margin:.25rem 0 0}
 .care-conversation form{margin-top:1rem}
 .care-profile-header{display:flex;align-items:center;gap:.85rem}

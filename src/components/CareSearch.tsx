@@ -17,6 +17,7 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [input,setInput]=useState('')
   const [submitted,setSubmitted]=useState('')
   const [lastMessage,setLastMessage]=useState('')
+  const [history,setHistory]=useState<{message:string;reply:string}[]>([])
   const [articles,setArticles]=useState(cachedPortalArticles)
   useEffect(()=>{let active=true;void listPortalArticles().then(data=>{if(active)setArticles(data)}).catch(()=>{});return()=>{active=false}},[])
   const [editorial,setEditorial]=useState<{title:string;slug:string;text:string}|null>(null)
@@ -72,13 +73,16 @@ export function CareSearch({home=false}:{home?:boolean}){
       <Heading id="care-search-title">Em que a Materplace pode te orientar hoje?</Heading>
     </div>
     <div className={lastMessage?'care-conversation':undefined} aria-label="Conversa com o Assistente MaterPlace">
+    {history.map(({message,reply},index)=><div className="care-dialogue-turn" key={index}>
+      <div className="care-user-message"><strong>Você</strong><p>{message}</p></div>
+      <div className="care-assistant-message"><strong>Assistente MaterPlace</strong><p>{reply}</p></div>
+    </div>)}
     {lastMessage&&<div className="care-user-message"><strong>Você</strong><p>{lastMessage}</p></div>}
-    <div role="status">
-      {submitted&&<strong>Assistente MaterPlace</strong>}
+    <div role="status" className={lastMessage?'care-assistant-message':undefined}>
+      {lastMessage&&<strong>Assistente MaterPlace</strong>}
       {busy&&<p className="care-search-loading"><LoaderCircle size={17} aria-hidden="true"/> Buscando profissionais Premium…</p>}
-      {summary&&<><h3>Resumo da sua busca</h3><p>{summary}</p></>}
+      {summary&&<p>{summary}</p>}
       {notice&&<p>{notice}</p>}
-      {summary&&!busy&&<small>Para refinar, escolha outra modalidade ou escreva uma nova necessidade.</small>}
     </div>
     {summary&&<section className="care-search-reading" aria-label="O que dizem as matérias da MaterPlace" aria-busy={readingBusy}>
       <h3>O que dizem as matérias da MaterPlace</h3>
@@ -93,17 +97,37 @@ export function CareSearch({home=false}:{home?:boolean}){
         </span>
         <div><span className="premium-profile-badge"><Crown size={15} aria-hidden="true"/> Perfil Premium</span><h3>{candidate.full_name}</h3></div>
       </div>
-      <p>Serviço compatível: {service.name||service.description||'Atendimento cadastrado'}</p>
+      {(service.name||service.description)&&<p>Serviço compatível: {service.name||service.description}</p>}
       <p><strong>Por que sugerimos este perfil?</strong></p>
       <ul>{evidence.map(item=><li key={item.topic}>{item.topic} · {item.source==='especialidade cadastrada'?item.source:item.source+' do serviço'}: “{item.excerpt}”</li>)}</ul>
       {(service.modes||[]).length>0&&<p>{service.modes!.map(mode=>modeNames[mode]||mode).join(' · ')}</p>}
       {candidate.specialties?.length>0&&<p>Especialidades informadas: {candidate.specialties.join(' · ')}</p>}
       <Link className="btn btn-primary" to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Conhecer profissional</Link>
     </article>)}
-    <form onSubmit={async event=>{
-      event.preventDefault()
-      if(busy||listening||!input.trim())return
-      const message=input.trim()
+    <form onSubmit={event=>{event.preventDefault();void sendMessage(input)}}>
+      <div className="care-prompt">
+        <textarea aria-label="Sua cidade e como podemos ajudar" rows={2} maxLength={500} value={input} onChange={event=>setInput(event.target.value)} placeholder={awaitingCity?'Ex: São Paulo, SP ou online':'Ex: Moro em São Paulo e meu bebê de 4 meses está com dificuldade na amamentação e refluxo...'}/>
+        <button type="submit" className="btn btn-primary" aria-label="Enviar mensagem" disabled={busy||listening||!input.trim()}><Send size={18}/></button>
+      </div>
+      <a className="care-search-help" href="#buscar-profissionais">Se preferir, você pode buscar diretamente pelo profissional e cidade no campo de busca logo abaixo.</a>
+      <div className="care-search-actions">
+      {!busy&&!listening&&(awaitingCity||summary)&&<div className="care-search-actions" aria-label="Sugestões de resposta">
+        {(awaitingCity?['Online']:['Online','Presencial','A domicílio']).map(option=><button key={option} type="button" className="btn btn-secondary btn-small" onClick={()=>void sendMessage(option)}>{awaitingCity?'Buscar online sem cidade':option}</button>)}
+      </div>}
+      {Recognition&&<>{!voiceConsent&&<button className="btn btn-secondary" type="button" disabled={busy} onClick={()=>setVoiceConsent(true)}><Mic size={17}/> Falar</button>}
+        {listening&&<span role="status">Ouvindo…</span>}
+        {voiceConsent&&!listening&&<p>O reconhecimento de voz pode enviar áudio ao provedor do seu navegador. Evite nomes e detalhes íntimos. <button className="btn btn-secondary" type="button" disabled={busy} onClick={startVoice}>Concordo, ativar microfone</button></p>}
+        {listening&&<button className="btn btn-secondary" type="button" onClick={()=>speech.current?.abort()}>Cancelar gravação</button>}</>}
+      </div>
+    </form>
+    </div>
+    <p className="muted care-search-note">Revise antes de enviar. A busca não substitui avaliação profissional nem atendimento de emergência.</p>
+  </section>
+
+  async function sendMessage(raw:string){
+      if(busy||listening||!raw.trim())return
+      const message=raw.trim()
+      if(lastMessage)setHistory(previous=>[...previous,{message:lastMessage,reply:[summary,notice].filter(Boolean).join(' ')}].slice(-6))
       setLastMessage(message)
       const {query,askCity,refined}=resolveCareTurn(message,context,awaitingCity)
       if(!refined)setSubmitted(message)
@@ -111,7 +135,7 @@ export function CareSearch({home=false}:{home?:boolean}){
       if(!query.topics.length&&!query.keywords.length){setNotice('Conte um pouco sobre o atendimento que você procura.');return}
       setContext(query);setAwaitingCity(askCity)
       if(askCity){
-        setNotice('Em qual cidade você gostaria de ser atendida? Escreva cidade e UF, ou responda “online”.')
+        setNotice(`${query.topics.some(topic=>topic.label==='Amamentação')?'Entendi que você procura ajuda com a mamada. ':''}Em qual cidade você quer atendimento? Se preferir, posso buscar opções online.`)
         return
       }
       const {city,uf}=query
@@ -136,23 +160,5 @@ export function CareSearch({home=false}:{home?:boolean}){
         else if(!results.length)setNotice('Nenhum serviço Premium compatível foi encontrado nessa cidade. Você pode tentar outra cidade ou retirar a preferência de modalidade.')
       }catch{setNotice('Não foi possível consultar o diretório agora. Tente novamente.')}
       finally{setBusy(false)}
-    }}>
-      <div className="care-prompt">
-        <textarea aria-label="Sua cidade e como podemos ajudar" rows={2} maxLength={500} value={input} onChange={event=>setInput(event.target.value)} placeholder={awaitingCity?'Ex: São Paulo, SP ou online':'Ex: Moro em São Paulo e meu bebê de 4 meses está com dificuldade na amamentação e refluxo...'}/>
-        <button type="submit" className="btn btn-primary" aria-label="Enviar mensagem" disabled={busy||listening||!input.trim()}><Send size={18}/></button>
-      </div>
-      <a className="care-search-help" href="#buscar-profissionais">Se preferir, você pode buscar diretamente pelo profissional e cidade no campo de busca logo abaixo.</a>
-      <div className="care-search-actions">
-      {!busy&&!listening&&(awaitingCity||summary)&&<div className="care-search-actions" aria-label="Sugestões de resposta">
-        {(awaitingCity?['Online']:['Online','Presencial','A domicílio']).map(option=><button key={option} type="button" className="btn btn-secondary btn-small" onClick={()=>setInput(option)}>{awaitingCity?'Buscar online sem cidade':option}</button>)}
-      </div>}
-      {Recognition&&<>{!voiceConsent&&<button className="btn btn-secondary" type="button" disabled={busy} onClick={()=>setVoiceConsent(true)}><Mic size={17}/> Falar</button>}
-        {listening&&<span role="status">Ouvindo…</span>}
-        {voiceConsent&&!listening&&<p>O reconhecimento de voz pode enviar áudio ao provedor do seu navegador. Evite nomes e detalhes íntimos. <button className="btn btn-secondary" type="button" disabled={busy} onClick={startVoice}>Concordo, ativar microfone</button></p>}
-        {listening&&<button className="btn btn-secondary" type="button" onClick={()=>speech.current?.abort()}>Cancelar gravação</button>}</>}
-      </div>
-    </form>
-    </div>
-    <p className="muted care-search-note">Revise antes de enviar. A busca não substitui avaliação profissional nem atendimento de emergência.</p>
-  </section>
+  }
 }

@@ -25,7 +25,7 @@ const topics=[
   {label:'Linguagem infantil',direct:/\b(?:fala (?:muito )?pouco|nao fala|atraso (?:na|de) fala|linguagem infantil)\b/,
     affinity:/\b(?:linguagem infantil|desenvolvimento da fala|avaliacao (?:da|de) fala|fonoaudiolog\w* infantil)\b/,
     offer:/\b(?:avaliacao|terapia|acompanhamento)\s+(?:da|de|do|em)\s+(?:linguagem infantil|fala|comunicacao infantil)\b/},
-  {label:'Amamentação',direct:/amament|lacta|pega do peito|leite materno|desmame/, affinity:/amament|lacta|desmame/,
+  {label:'Amamentação',direct:/amament|lacta|pega do peito|leite materno|desmame|\b(?:nao (?:quer |consegue )?mam(?:a|ar)|mam(?:a|ando) (?:mal|pouco)|nao pega (?:o )?peito)\b/, affinity:/amament|lacta|desmame/,
     offer:/\b(?:apoio|orientacao|consultoria|acompanhamento|suporte|assessoria)\s+(?:a|na|em|para|durante|ao|no)\s+(?:(?:a|o)\s+)?(?:amamentacao|lactacao|desmame)\b/},
   {label:'Pós-parto',direct:/pos.parto|puerper|depois do parto|apos o parto/, affinity:/pos.parto|puerper/,
     offer:/\b(?:apoio|orientacao|consultoria|acompanhamento|suporte|atendimento)\s+(?:no|em|para|durante|ao)\s+(?:(?:o|as)\s+)?(?:pos.parto|puerper[ao]s?)\b/},
@@ -42,7 +42,7 @@ export function interpretCareSearch(input:string){
     const rest=interpretCareSearch(leading[3])
     return {...rest,city:leading[1].trim(),uf:leading[2]?.toUpperCase()||''}
   }
-  const markers=[...input.matchAll(/\b(?:moro em\s+|cidade\s*:\s*|em\s+)/giu)]
+  const markers=[...input.matchAll(/\b(?:moro em\s+|(?:estou|to) (?:em|e)\s+|cidade\s*:\s*|em\s+)/giu)]
   const marker=markers.at(-1)
   const locationTail=marker&&input.slice(marker.index!+marker[0].length)
   const locality=locationTail&&!/^(?:casa|domicilio|consultorio|amamentacao|nutricao)\s*[.!?]?$/i.test(normalize(locationTail))?locationTail.match(/^([\p{L}][\p{L} .'-]{1,74}?)(?:\s*[,/-]\s*([A-Za-z]{2}))?\s*[.!?]?$/iu):null
@@ -58,7 +58,7 @@ export function resolveCareTurn(message:string,previous:CareQuery|null,awaitingC
   const simple=normalize(input)
   const mode=simple.match(/^(?:(?:prefiro|quero|somente|apenas|e)\s+)?(?:(?:apoio|atendimento)\s+)?(online|presencial|a domicilio|em casa)$/)?.[1]
   const withoutCity=simple==='sem cidade'||(awaitingCity&&mode==='online')
-  const place=input.match(/^(?:(moro em|em|cidade:)\s*)?([\p{L}][\p{L} .'-]{1,74})(?:\s*[,/-]\s*([A-Za-z]{2}))?$/iu)
+  const place=input.match(/^(?:(moro em|estou em|estou e|em|cidade:)\s*)?([\p{L}][\p{L} .'-]{1,74})(?:\s*[,/-]\s*([A-Za-z]{2}))?$/iu)
   const query=interpretCareSearch(input)
   if(previous&&withoutCity)return {query:{...previous,city:'',uf:'',modes:['online']},askCity:false,refined:true}
   if(previous&&mode)return {query:{...previous,modes:[mode==='a domicilio'||mode==='em casa'?'domiciliar':mode]},askCity:!previous.city&&mode!=='online',refined:true}
@@ -78,6 +78,7 @@ export function summarizeCareSearch(query:ReturnType<typeof interpretCareSearch>
 export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<typeof interpretCareSearch>){
   return candidates.flatMap(candidate=>{
     const qualifications=normalize([...(candidate.specialties||[]),candidate.bio||''].join(' '))
+    const lactationSpecialty=query.topics.some(topic=>topic.label==='Amamentação')&&candidate.specialties?.find(name=>/amament|lacta/.test(normalize(name)))
     const matches=candidate.services.flatMap(service=>{
       if(query.modes.length&&!query.modes.some(mode=>service.modes?.includes(mode)))return []
       const evidence=query.topics.flatMap(topic=>{
@@ -102,10 +103,11 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
           if(excerpt)evidence.push({topic:'Termos em comum',source:'descrição',excerpt,score:2})
         }
       }
-      const score=evidence.reduce((total,item)=>total+item.score,0)+(evidence.length&&!query.topics.length?overlaps(query.keywords,terms(qualifications)).length:0)
+      const score=evidence.reduce((total,item)=>total+item.score,0)+(evidence.some(item=>item.topic==='Amamentação')&&lactationSpecialty?10:0)+(evidence.length&&!query.topics.length?overlaps(query.keywords,terms(qualifications)).length:0)
       return score?[{service,score,evidence}]:[]
     }).sort((a,b)=>b.score-a.score)
     if(matches.length)return [{candidate,...matches[0]}]
+    if(lactationSpecialty&&!candidate.services.length&&query.city&&!query.modes.length)return [{candidate,service:{name:null,description:null,modes:[]},score:6,evidence:[{topic:'Amamentação',source:'especialidade cadastrada',excerpt:lactationSpecialty,score:6}]}]
     return []
   }).sort((a,b)=>b.score-a.score)
 }

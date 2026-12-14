@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {interpretCareSearch,rankCareCandidates,rankLocalCareAlternatives,summarizeCareSearch,relatedCareArticles,editorialCareExcerpt,resolveCareTurn} from '../src/lib/careSearch.ts'
 
 for(const [initial,reply,city,mode,topic,ask] of [
+  ['Meu bebê não mama direitor','Estou e São Paulo','São Paulo',undefined,'Amamentação',false],
   ['Amamentação','São Paulo','São Paulo',undefined,'Amamentação',false],
   ['Amamentação','Recife, PE','Recife',undefined,'Amamentação',false],
   ['Amamentação','Online.','', 'online','Amamentação',false],
@@ -17,6 +18,17 @@ for(const [initial,reply,city,mode,topic,ask] of [
   assert.equal(next.query.modes[0],mode)
   assert.equal(next.query.topics[0]?.label,topic)
   assert.equal(next.askCity,ask)
+})
+
+test('dificuldade na mamada prioriza consultoria cadastrada e não recomenda doula sem evidência',()=>{
+  const query=interpretCareSearch('Meu bebê não mama direito, estou em São Paulo')
+  assert.equal(query.city,'São Paulo')
+  const base={full_name:'Teste',public_slug:null,bio:null,services:[]}
+  const consultant={...base,id:'consultora',specialties:['Consultora de Amamentação']}
+  const doulaWithService={...base,id:'doula-com-serviço',specialties:['Doula'],services:[{name:'Consultoria em amamentação',description:null,modes:['presencial']}]}
+  const doula={...base,id:'doula',specialties:['Doula']}
+  assert.deepEqual(rankCareCandidates([doulaWithService,doula,consultant],query).map(({candidate})=>candidate.id),['consultora','doula-com-serviço'])
+  assert.deepEqual(rankCareCandidates([consultant],{...query,modes:['online']}),[])
 })
 
 test('busca de nutricionista infantil em São Paulo usa especialidade e serviço, sem exigir UF',()=>{
