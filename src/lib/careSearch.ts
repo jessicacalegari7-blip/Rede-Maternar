@@ -76,3 +76,7 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
     return []
   }).sort((a,b)=>b.score-a.score)
 }
+
+export function rankLocalCareAlternatives(candidates:CareCandidate[],query:ReturnType<typeof interpretCareSearch>){
+  return query.city&&query.modes.length?rankCareCandidates(candidates,{...query,modes:[]}):[]
+}

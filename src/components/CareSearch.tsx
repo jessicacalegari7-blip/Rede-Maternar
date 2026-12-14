@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Mic, Send, Sparkles } from 'lucide-react'
 import './CareSearch.css'
-import { interpretCareSearch, rankCareCandidates, summarizeCareSearch, relatedCareArticles } from '../lib/careSearch'
+import { interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles } from '../lib/careSearch'
 import { cachedPortalArticles, listPortalArticles } from '../lib/news'
-import { Logo } from './Logo'
 import { searchPremiumCareCity } from '../lib/operations'
 
 type Speech = {lang:string; start():void; abort():void; onend:()=>void; onerror:()=>void; onresult:(event:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void}
@@ -26,6 +25,7 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [notice,setNotice]=useState('')
   const [summary,setSummary]=useState('')
   const [matches,setMatches]=useState<ReturnType<typeof rankCareCandidates>>([])
+  const [alternatives,setAlternatives]=useState(false)
   const speech=useRef<Speech|null>(null)
   useEffect(()=>()=>speech.current?.abort(),[])
   const Recognition=(window as SpeechWindow).SpeechRecognition||(window as SpeechWindow).webkitSpeechRecognition
@@ -40,7 +40,7 @@ export function CareSearch({home=false}:{home?:boolean}){
     try{recognition.start();setNotice('');setListening(true)}catch{recognition.onend();recognition.onerror()}
   }
   return <section className="card care-search" aria-labelledby="care-search-title">
-    <div className="care-search-brand"><Logo /><span className="care-search-eyebrow"><Sparkles size={16}/> CONECTA · ACOLHE · TRANSFORMA</span>
+    <div className="care-search-brand"><span className="care-search-eyebrow"><Sparkles size={16}/> CONECTA · ACOLHE · TRANSFORMA</span>
     <Heading id="care-search-title">Digite sua Cidade e Diga como a Materplace pode ajudar vocês e sua família hoje?</Heading></div>
     <form onSubmit={async event=>{
       event.preventDefault()
@@ -49,7 +49,7 @@ export function CareSearch({home=false}:{home?:boolean}){
       const refinement=/^(?:(?:prefiro|quero|somente|apenas)\s+)?(?:online|presencial|a domicílio)[.!]?$/i.test(message)
       const full=awaitingCity?(/^(?:online|sem cidade)$/i.test(message)?context:`moro em ${message.replace(/^moro em\s+/i,'')} e ${context}`):refinement&&context?`${message.replace(/[.!]$/,'')}. ${context}`:message
       const query=interpretCareSearch(full)
-      setSubmitted(full);setMatches([]);setSummary('');setInput('')
+      setSubmitted(full);setMatches([]);setAlternatives(false);setSummary('');setInput('')
       if(!query.topics.length&&!query.keywords.length){setNotice('Conte um pouco sobre o atendimento que você procura.');return}
       if(!query.city&&!awaitingCity){
         setContext(full);setAwaitingCity(true)
@@ -63,15 +63,19 @@ export function CareSearch({home=false}:{home?:boolean}){
       setSummary(summarizeCareSearch(effective))
       setBusy(true);setNotice('')
       try{
-        let results=rankCareCandidates(await searchPremiumCareCity(city,uf),effective)
+        const candidates=await searchPremiumCareCity(city,uf)
+        let results=rankCareCandidates(candidates,effective)
         let usedOnline=onlineOnly
         if(city&&!results.length&&(!effective.modes.length||effective.modes.includes('online'))){
           results=rankCareCandidates(await searchPremiumCareCity('',''),{...effective,modes:['online']})
           usedOnline=results.length>0
         }
-        setMatches(results)
+        const localAlternatives=results.length?[]:rankLocalCareAlternatives(candidates,effective)
+        setAlternatives(localAlternatives.length>0)
+        setMatches(results.length?results:localAlternatives)
         if(onlineOnly)setNotice(`Busca sem localização confirmada: mostramos apenas opções online relacionadas.${results.length?'':' Nenhum serviço online compatível foi encontrado.'} Para refinar, informe cidade e UF ou use a busca tradicional abaixo.`)
         else if(usedOnline)setNotice('Não encontramos opções compatíveis nessa cidade. Estas sugestões oferecem atendimento online.')
+        else if(localAlternatives.length)setNotice('Não encontramos atendimento compatível na modalidade solicitada. Veja, abaixo, opções na mesma cidade em outras modalidades.')
         else if(!results.length)setNotice('Nenhum serviço Premium compatível foi encontrado nessa cidade. Você pode tentar outra cidade ou retirar a preferência de modalidade.')
       }catch{setNotice('Não foi possível consultar o diretório agora. Tente novamente.')}
       finally{setBusy(false)}
@@ -97,7 +101,7 @@ export function CareSearch({home=false}:{home?:boolean}){
       {notice&&<p>{notice}</p>}
       {summary&&!busy&&<small>Para refinar, escreva “online”, “presencial” ou “a domicílio”.</small>}
     </div>
-    {matches.length>0&&<h3>Profissionais Premium sugeridas</h3>}
+    {matches.length>0&&<h3>{alternatives?'Alternativas locais em outras modalidades':'Profissionais Premium sugeridas'}</h3>}
     {matches.map(({candidate,service,evidence})=><article key={candidate.id} className="card">
       <h3>{candidate.full_name}</h3>
       <p>Serviço compatível: {service.name||service.description||'Atendimento cadastrado'}</p>

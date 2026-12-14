@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {interpretCareSearch,rankCareCandidates,summarizeCareSearch,relatedCareArticles} from '../src/lib/careSearch.ts'
+import {interpretCareSearch,rankCareCandidates,rankLocalCareAlternatives,summarizeCareSearch,relatedCareArticles} from '../src/lib/careSearch.ts'
+
+test('amamentação online sem correspondência preserva alternativa presencial apenas com cidade',()=>{
+  const query=interpretCareSearch('Apoio à amamentação online em São Paulo, SP')
+  const candidate={id:'1',full_name:'Teste',public_slug:null,bio:null,specialties:[],services:[
+    {name:'Consultoria em amamentação',description:null,modes:['presencial']},
+    {name:'Consulta nutricional',description:null,modes:['online']},
+  ]}
+  assert.deepEqual(rankCareCandidates([candidate],query),[])
+  assert.equal(rankLocalCareAlternatives([candidate],query)[0].service.name,'Consultoria em amamentação')
+  assert.deepEqual(rankLocalCareAlternatives([candidate],{...query,city:''}),[])
+})
 
 test('extrai cidade antes do relato no campo único',()=>{
   const query=interpretCareSearch('Moro em São Paulo e meu bebê de 4 meses está com dificuldade na amamentação e refluxo')
