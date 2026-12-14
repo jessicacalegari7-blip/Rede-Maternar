@@ -18,6 +18,7 @@
 .care-prompt:focus-within{outline:2px solid #56745f;outline-offset:2px}
 .care-prompt textarea{flex:1;min-width:0;min-height:3.2rem;border:0;box-shadow:none;resize:vertical}
 .care-prompt textarea:focus{outline:none;box-shadow:none}
+.care-search .care-search-note{margin:.5rem 0 0;font-size:.875rem;line-height:1.4}
 .care-prompt button{flex:none;min-width:44px;min-height:44px;padding:.65rem}
 .care-prompt button.btn-primary{background:#d4af37;border-color:#b6932c;color:#0d2b23}
 .care-prompt button.btn-primary:not(:disabled):hover{background:#e4c46a}

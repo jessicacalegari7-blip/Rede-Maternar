@@ -152,6 +152,6 @@ export function CareSearch({home=false}:{home?:boolean}){
       </div>
     </form>
     </div>
-    <p className="muted">Revise o texto antes de buscar. A busca ajuda a encontrar atendimento, mas não substitui avaliação profissional nem atendimento de emergência.</p>
+    <p className="muted care-search-note">Revise antes de enviar. A busca não substitui avaliação profissional nem atendimento de emergência.</p>
   </section>
 }
