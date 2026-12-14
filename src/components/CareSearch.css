@@ -24,3 +24,9 @@
 .care-conversation{margin-top:1rem;padding:1rem;border-radius:16px;background:#fff;border:1px solid #e0d8c8}
 @media(prefers-reduced-motion:no-preference){html:has(.care-search-help){scroll-behavior:smooth}.care-conversation{animation:care-reveal .2s ease-out}@keyframes care-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
 @media(max-width:480px){.care-search-actions>.btn{flex:1;justify-content:center}.care-search-brand::before,.care-search-brand::after{opacity:.13}}
+.portal-home .portal-care-search{padding-block:clamp(.65rem,1.4vw,1.25rem)}
+.portal-home .portal-premium-button{min-width:0;white-space:normal;text-align:center;line-height:1.25}
+.portal-home .portal-premium-button svg{flex-shrink:0}
+.care-user-message{margin-bottom:1rem;padding:.75rem 1rem;border-radius:12px;background:#f6eedb;overflow-wrap:anywhere}
+.care-user-message p{margin:.25rem 0 0}
+.care-conversation form{margin-top:1rem}

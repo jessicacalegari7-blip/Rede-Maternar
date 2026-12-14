@@ -16,6 +16,7 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [awaitingCity,setAwaitingCity]=useState(false)
   const [input,setInput]=useState('')
   const [submitted,setSubmitted]=useState('')
+  const [lastMessage,setLastMessage]=useState('')
   const [articles,setArticles]=useState(cachedPortalArticles)
   useEffect(()=>{let active=true;void listPortalArticles().then(data=>{if(active)setArticles(data)}).catch(()=>{});return()=>{active=false}},[])
   const [editorial,setEditorial]=useState<{title:string;slug:string;text:string}|null>(null)
@@ -61,18 +62,47 @@ export function CareSearch({home=false}:{home?:boolean}){
   return <section className="card care-search" aria-labelledby="care-search-title">
     <div className="care-search-brand"><span className="care-search-eyebrow"><Sparkles size={16}/> CONECTA · ACOLHE · TRANSFORMA</span>
     <Heading id="care-search-title">Digite sua Cidade e Diga como a Materplace pode ajudar vocês e sua família hoje?</Heading></div>
+    <div className={lastMessage?'care-conversation':undefined} aria-label="Conversa com o Assistente MaterPlace">
+    {lastMessage&&<div className="care-user-message"><strong>Você</strong><p>{lastMessage}</p></div>}
+    <div role="status">
+      {submitted&&<strong>Assistente MaterPlace</strong>}
+      {busy&&<p>Consultando profissionais Premium…</p>}
+      {summary&&<><h3>Resumo da sua busca</h3><p>{summary}</p></>}
+      {notice&&<p>{notice}</p>}
+      {summary&&!busy&&<small>Para refinar, escreva “online”, “presencial” ou “a domicílio”.</small>}
+    </div>
+    {summary&&<section className="care-search-reading" aria-label="O que dizem as matérias da MaterPlace" aria-busy={readingBusy}>
+      <h3>O que dizem as matérias da MaterPlace</h3>
+      {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><blockquote>{editorial.text}</blockquote><Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:<p>Não encontrei nas matérias consultadas um trecho relacionado com depoimento profissional identificado.</p>}
+    </section>}
+    {matches.length>0&&<h3>{alternatives?'Alternativas locais em outras modalidades':'Profissionais Premium sugeridas'}</h3>}
+    {matches.map(({candidate,service,evidence})=><article key={candidate.id} className="card">
+      <h3>{candidate.full_name}</h3>
+      <p>Serviço compatível: {service.name||service.description||'Atendimento cadastrado'}</p>
+      <p><strong>Por que sugerimos este perfil?</strong></p>
+      <ul>{evidence.map(item=><li key={item.topic}>{item.topic} · {item.source} do serviço: “{item.excerpt}”</li>)}</ul>
+      {(service.modes||[]).length>0&&<p>{service.modes!.map(mode=>modeNames[mode]||mode).join(' · ')}</p>}
+      {candidate.specialties?.length>0&&<p>Especialidades informadas: {candidate.specialties.join(' · ')}</p>}
+      <Link className="btn btn-primary" to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Conhecer profissional</Link>
+    </article>)}
     <form onSubmit={async event=>{
       event.preventDefault()
       if(busy||listening||!input.trim())return
       const message=input.trim()
+      setLastMessage(message)
+      const skipCity=/^(?:online|sem cidade)[.!]?$/i.test(message)
+      if(awaitingCity&&!skipCity&&!/^(?:moro em\s+)?[\p{L}][\p{L} .'-]{1,74},\s*[A-Za-z]{2}[.!]?$/iu.test(message)){
+        setNotice('Responda com cidade e UF (por exemplo, “São Paulo, SP”) ou “online” para buscar sem cidade.')
+        return
+      }
       const refinement=/^(?:(?:prefiro|quero|somente|apenas)\s+)?(?:online|presencial|a domicílio)[.!]?$/i.test(message)
-      const full=awaitingCity?(/^(?:online|sem cidade)$/i.test(message)?context:`moro em ${message.replace(/^moro em\s+/i,'')} e ${context}`):refinement&&context?`${message.replace(/[.!]$/,'')}. ${context}`:message
+      const full=awaitingCity?(skipCity?context:`moro em ${message.replace(/^moro em\s+/i,'').replace(/[.!]$/,'')} e ${context}`):refinement&&context?`${message.replace(/[.!]$/,'')}. ${context}`:message
       const query=interpretCareSearch(full)
       setSubmitted(full);setMatches([]);setAlternatives(false);setSummary('');setInput('')
       if(!query.topics.length&&!query.keywords.length){setNotice('Conte um pouco sobre o atendimento que você procura.');return}
       if(!query.city&&!awaitingCity){
         setContext(full);setAwaitingCity(true)
-        setNotice('Em qual cidade você gostaria de ser atendida? Pode escrever apenas a cidade e o estado. Se preferir, responda “online”.')
+        setNotice('Em qual cidade você gostaria de ser atendida? Escreva cidade e UF, por exemplo, “São Paulo, SP”. Se preferir, responda “online”.')
         return
       }
       setAwaitingCity(false);setContext(full)
@@ -111,27 +141,7 @@ export function CareSearch({home=false}:{home?:boolean}){
         {listening&&<button className="btn btn-secondary" type="button" onClick={()=>speech.current?.abort()}>Cancelar gravação</button>}</>}
       </div>
     </form>
-    <p className="muted">Revise o texto antes de buscar. A busca ajuda a encontrar atendimento, mas não substitui avaliação profissional nem atendimento de emergência.</p>
-    <div className={submitted?'care-conversation':undefined} role="status">
-      {submitted&&<strong>Assistente MaterPlace</strong>}
-      {busy&&<p>Consultando profissionais Premium…</p>}
-      {summary&&<><h3>Resumo da sua busca</h3><p>{summary}</p></>}
-      {notice&&<p>{notice}</p>}
-      {summary&&!busy&&<small>Para refinar, escreva “online”, “presencial” ou “a domicílio”.</small>}
     </div>
-    {submitted&&<section className="care-search-reading" aria-label="O que dizem as matérias da MaterPlace" aria-busy={readingBusy}>
-      <h3>O que dizem as matérias da MaterPlace</h3>
-      {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><blockquote>{editorial.text}</blockquote><Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:<p>Não encontrei nas matérias consultadas um trecho relacionado com depoimento profissional identificado.</p>}
-    </section>}
-    {matches.length>0&&<h3>{alternatives?'Alternativas locais em outras modalidades':'Profissionais Premium sugeridas'}</h3>}
-    {matches.map(({candidate,service,evidence})=><article key={candidate.id} className="card">
-      <h3>{candidate.full_name}</h3>
-      <p>Serviço compatível: {service.name||service.description||'Atendimento cadastrado'}</p>
-      <p><strong>Por que sugerimos este perfil?</strong></p>
-      <ul>{evidence.map(item=><li key={item.topic}>{item.topic} · {item.source} do serviço: “{item.excerpt}”</li>)}</ul>
-      {(service.modes||[]).length>0&&<p>{service.modes!.map(mode=>modeNames[mode]||mode).join(' · ')}</p>}
-      {candidate.specialties?.length>0&&<p>Especialidades informadas: {candidate.specialties.join(' · ')}</p>}
-      <Link className="btn btn-primary" to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Conhecer profissional</Link>
-    </article>)}
+    <p className="muted">Revise o texto antes de buscar. A busca ajuda a encontrar atendimento, mas não substitui avaliação profissional nem atendimento de emergência.</p>
   </section>
 }
