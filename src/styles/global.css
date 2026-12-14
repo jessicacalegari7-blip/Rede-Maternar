@@ -679,3 +679,4 @@ body { overflow-x:hidden; }
 .premium-profile-demo .demo-person small{display:block;line-height:1.25}
 .premium-profile-demo .demo-person h2{line-height:1.15}
 @media(max-width:650px){.premium-profile-demo .demo-person{margin-top:12px}.premium-profile-demo .demo-avatar{margin-top:-44px}.premium-profile-demo .demo-person>div:last-child{padding-top:0}}
+.portal-home-footer .landing-footer > nav{display:flex;flex-wrap:wrap;max-width:100%;min-width:0;gap:.45rem .8rem}
