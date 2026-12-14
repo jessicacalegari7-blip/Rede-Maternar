@@ -2,7 +2,16 @@ const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/
 const ignored=new Set('preciso quero gostaria ajuda atendimento consulta profissional profissionais para pela pelo com sem minha meu meus sua seu uma umas uns dos das aos nas nos que tem tenho esta estou quem como perto cidade presencial consultorio online videochamada domicilio domiciliar casa'.split(' '))
 const terms=(value:string)=>[...new Set((normalize(value).match(/[a-z]{3,}/g)||[]).filter(word=>!ignored.has(word)).map(word=>word.replace(/s$/,'')))]
 const overlaps=(left:string[],right:string[])=>left.filter(word=>right.some(other=>other===word||(word.length>=6&&other.length>=6&&other.slice(0,-1)===word.slice(0,-1))))
+export function relatedCareArticles<T extends {title:string;category:string;excerpt:string;status:string;isDemo:boolean}>(articles:T[],query:string){
+  const keywords=interpretCareSearch(query).keywords
+  return articles.filter(article=>article.status==='published'&&!article.isDemo)
+    .map(article=>({article,score:3*overlaps(keywords,terms(article.title)).length+2*overlaps(keywords,terms(article.category)).length+overlaps(keywords,terms(article.excerpt)).length}))
+    .sort((a,b)=>b.score-a.score).slice(0,3)
+}
 const topics=[
+  {label:'Linguagem infantil',direct:/\b(?:fala (?:muito )?pouco|nao fala|atraso (?:na|de) fala|linguagem infantil)\b/,
+    affinity:/\b(?:linguagem infantil|desenvolvimento da fala|avaliacao (?:da|de) fala|fonoaudiolog\w* infantil)\b/,
+    offer:/\b(?:avaliacao|terapia|acompanhamento)\s+(?:da|de|do|em)\s+(?:linguagem infantil|fala|comunicacao infantil)\b/},
   {label:'Amamentação',direct:/amament|lacta|pega do peito|leite materno|desmame/, affinity:/amament|lacta|desmame/,
     offer:/\b(?:apoio|orientacao|consultoria|acompanhamento|suporte|assessoria)\s+(?:a|na|em|para|durante|ao|no)\s+(?:(?:a|o)\s+)?(?:amamentacao|lactacao|desmame)\b/},
   {label:'Pós-parto',direct:/pos.parto|puerper|depois do parto|apos o parto/, affinity:/pos.parto|puerper/,
@@ -15,6 +24,11 @@ const modes=[
 ]
 
 export function interpretCareSearch(input:string){
+  const leading=input.match(/^\s*moro em\s+([\p{L} .'-]{2,75}?)(?:\s*,\s*([A-Za-z]{2}))?\s+e\s+(.+)$/iu)
+  if(leading){
+    const rest=interpretCareSearch(leading[3])
+    return {...rest,city:leading[1].trim(),uf:leading[2]?.toUpperCase()||''}
+  }
   const markers=[...input.matchAll(/\b(?:moro em\s+|cidade\s*:\s*|em\s+)/giu)]
   const marker=markers.at(-1)
   const locality=marker&&input.slice(marker.index!+marker[0].length).match(/^([\p{L}][\p{L} .'-]{1,74}?)(?:\s*[,/-]\s*([A-Za-z]{2}))?\s*[.!?]?$/iu)
@@ -28,7 +42,7 @@ export function summarizeCareSearch(query:ReturnType<typeof interpretCareSearch>
   const labels:Record<string,string>={presencial:'no consultório',online:'online',domiciliar:'a domicílio'}
   const preference=query.modes.map(mode=>labels[mode]).join(' ou ')
   const context=query.topics.length?`apoio em ${query.topics.map(topic=>topic.label.toLowerCase()).join(' e ')}`:'serviços relacionados ao que você descreveu'
-  return `Você procura ${context}${query.city?` na região de ${query.city}, ${query.uf}`:' sem informar uma localidade'}${preference?`, com preferência por atendimento ${preference}`:''}.`
+  return `Você procura ${context}${query.city?` na região de ${query.city}${query.uf?', '+query.uf:''}`:' sem informar uma localidade'}${preference?`, com preferência por atendimento ${preference}`:''}.`
 }
 
 export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<typeof interpretCareSearch>){

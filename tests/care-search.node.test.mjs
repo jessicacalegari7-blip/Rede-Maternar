@@ -1,6 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {interpretCareSearch,rankCareCandidates,summarizeCareSearch} from '../src/lib/careSearch.ts'
+import {interpretCareSearch,rankCareCandidates,summarizeCareSearch,relatedCareArticles} from '../src/lib/careSearch.ts'
+
+test('extrai cidade antes do relato no campo único',()=>{
+  const query=interpretCareSearch('Moro em São Paulo e meu bebê de 4 meses está com dificuldade na amamentação e refluxo')
+  assert.equal(query.city,'São Paulo')
+  assert.equal(query.topics[0].label,'Amamentação')
+})
+
+test('fala pouco encontra linguagem infantil, mas sem cidade exige serviço online',()=>{
+  const query={...interpretCareSearch('Meu filho tem 3 anos e fala pouco'),modes:['online']}
+  assert.equal(query.city,'')
+  const service={name:'Avaliação de linguagem infantil',description:null,modes:['presencial']}
+  const candidate={id:'3',full_name:'Teste',public_slug:null,specialties:[],bio:null,services:[service]}
+  assert.deepEqual(rankCareCandidates([candidate],query),[])
+  service.modes.push('online')
+  assert.equal(rankCareCandidates([candidate],query)[0].evidence[0].topic,'Linguagem infantil')
+})
+
+test('prioriza matérias relacionadas e exclui rascunhos e demonstrações',()=>{
+  const article={title:'Apoio à amamentação',category:'Cuidados',excerpt:'',status:'published',isDemo:false}
+  const result=relatedCareArticles([{...article,title:'Introdução alimentar'},{...article,status:'draft'},{...article,isDemo:true},article],'Amamentação em Recife, PE')
+  assert.deepEqual(result.map(item=>item.article.title),['Apoio à amamentação','Introdução alimentar'])
+  assert.equal(result[1].score,0)
+})
 
 test('encontra serviço novo sem depender das duas categorias iniciais',()=>{
   const query=interpretCareSearch('Preciso de fisioterapia pélvica em Recife, PE')

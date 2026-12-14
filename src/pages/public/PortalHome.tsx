@@ -68,7 +68,7 @@ export function PortalHome() {
       </nav>
     </header>
 
-    {!categorySlug&&<div className="portal-content"><CareSearch /></div>}
+    {!categorySlug&&<div className="portal-content"><CareSearch home /></div>}
 
     <section className="portal-search" id="buscar-profissionais">
       <span className="brand-manifesto">Conecta · Acolhe · Transforma</span>

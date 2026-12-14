@@ -73,7 +73,7 @@ export function Marketplace() {
     <Seo title="Encontre profissionais materno-infantis" description="Busque profissionais materno-infantis por especialidade e cidade. Confira perfis e informações profissionais na MaterPlace." path="/profissionais" index={!specialty&&!city}/>
     <header className="portal-topbar"><Link to="/" aria-label="Início"><Logo /></Link><Link className="professional-access" to="/login"><span><Users /></span><strong>Profissional de Saúde<small>Login na plataforma</small></strong></Link></header>
     <CareSearch />
-    <section className="portal-search">
+    <section className="portal-search" id="buscar-profissionais">
       <span className="brand-manifesto">Conecta · Acolhe · Transforma</span>
       <h1>Encontre a profissional <em>materno-infantil mais próxima de você</em></h1><p>Busque por especialidade e localização.</p>
       <form onSubmit={searchProfessionals}>

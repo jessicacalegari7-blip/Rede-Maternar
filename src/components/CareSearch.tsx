@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Mic, Search, Sparkles } from 'lucide-react'
+import { Mic, Send, Sparkles } from 'lucide-react'
 import './CareSearch.css'
-import { interpretCareSearch, rankCareCandidates, summarizeCareSearch } from '../lib/careSearch'
+import { interpretCareSearch, rankCareCandidates, summarizeCareSearch, relatedCareArticles } from '../lib/careSearch'
+import { cachedPortalArticles, listPortalArticles } from '../lib/news'
+import { Logo } from './Logo'
 import { searchPremiumCareCity } from '../lib/operations'
 
 type Speech = {lang:string; start():void; abort():void; onend:()=>void; onerror:()=>void; onresult:(event:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void}
 type SpeechWindow = Window & {SpeechRecognition?:new()=>Speech;webkitSpeechRecognition?:new()=>Speech}
 const modeNames:Record<string,string>={presencial:'Consultório',online:'Online',domiciliar:'A domicílio'}
 
-export function CareSearch(){
+export function CareSearch({home=false}:{home?:boolean}){
+  const Heading=home?'h1':'h2'
+  const [context,setContext]=useState('')
+  const [awaitingCity,setAwaitingCity]=useState(false)
   const [input,setInput]=useState('')
-  const [location,setLocation]=useState('')
-  const [locating,setLocating]=useState(false)
+  const [submitted,setSubmitted]=useState('')
+  const [articles,setArticles]=useState(cachedPortalArticles)
+  useEffect(()=>{let active=true;void listPortalArticles().then(data=>{if(active)setArticles(data)}).catch(()=>{});return()=>{active=false}},[])
+  const reading=relatedCareArticles(articles,submitted)
   const [voiceConsent,setVoiceConsent]=useState(false)
   const [listening,setListening]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -22,23 +29,6 @@ export function CareSearch(){
   const speech=useRef<Speech|null>(null)
   useEffect(()=>()=>speech.current?.abort(),[])
   const Recognition=(window as SpeechWindow).SpeechRecognition||(window as SpeechWindow).webkitSpeechRecognition
-  function locate(){
-    if(!navigator.geolocation){setNotice('Localização indisponível. Informe cidade e UF ou busque online.');return}
-    setLocating(true)
-    navigator.geolocation.getCurrentPosition(async ({coords})=>{
-      try{
-        const params=new URLSearchParams({latitude:coords.latitude.toFixed(2),longitude:coords.longitude.toFixed(2),localityLanguage:'pt'})
-        const response=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`,{signal:AbortSignal.timeout(7000)})
-        if(!response.ok)throw new Error()
-        const place=await response.json()
-        const uf=/^BR-([A-Z]{2})$/.exec(place.principalSubdivisionCode)?.[1]
-        if(!place.city||!uf)throw new Error()
-        setLocation(`${place.city}, ${uf}`)
-        setNotice('Cidade aproximada preenchida. Confira antes de buscar.')
-      }catch{setNotice('Não foi possível identificar a cidade. Informe-a manualmente ou busque online.')}
-      finally{setLocating(false)}
-    },()=>{setLocating(false);setNotice('Localização não disponível. Você pode informar a cidade ou buscar online.')},{timeout:8000})
-  }
   function startVoice(){
     if(!Recognition||!voiceConsent||speech.current)return
     const recognition=new Recognition()
@@ -50,38 +40,48 @@ export function CareSearch(){
     try{recognition.start();setNotice('');setListening(true)}catch{recognition.onend();recognition.onerror()}
   }
   return <section className="card care-search" aria-labelledby="care-search-title">
-    <span className="care-search-eyebrow"><Sparkles size={16}/> Busca MaterPlace</span>
-    <h2 id="care-search-title">Como podemos ajudar você e sua família hoje?</h2>
-    <p>Descreva o que procura por texto ou voz. Use sua localização ou informe cidade e UF para refinar. Sem localização, a busca considera apenas atendimentos online.</p>
+    <div className="care-search-brand"><Logo /><span className="care-search-eyebrow"><Sparkles size={16}/> CONECTA · ACOLHE · TRANSFORMA</span>
+    <Heading id="care-search-title">Digite sua Cidade e Diga como a Materplace pode ajudar vocês e sua família hoje?</Heading></div>
     <form onSubmit={async event=>{
       event.preventDefault()
-      if(busy||locating||listening)return
-      setMatches([])
-      setSummary('')
-      const query=interpretCareSearch(input)
-      if(!query.topics.length&&!query.keywords.length){setNotice('Descreva a necessidade, o serviço ou procedimento que você procura.');return}
-      const typed=location.trim().match(/^(.+),\s*([A-Za-z]{2})$/)
-      if(location.trim()&&!typed){setNotice('Use cidade e UF, por exemplo: São Paulo, SP, ou deixe o campo vazio.');return}
-      const city=typed?.[1].trim()||(query.uf?query.city:'')
-      const uf=typed?.[2].toUpperCase()||query.uf
+      if(busy||listening||!input.trim())return
+      const message=input.trim()
+      const refinement=/^(?:(?:prefiro|quero|somente|apenas)\s+)?(?:online|presencial|a domicílio)[.!]?$/i.test(message)
+      const full=awaitingCity?(/^(?:online|sem cidade)$/i.test(message)?context:`moro em ${message.replace(/^moro em\s+/i,'')} e ${context}`):refinement&&context?`${message.replace(/[.!]$/,'')}. ${context}`:message
+      const query=interpretCareSearch(full)
+      setSubmitted(full);setMatches([]);setSummary('');setInput('')
+      if(!query.topics.length&&!query.keywords.length){setNotice('Conte um pouco sobre o atendimento que você procura.');return}
+      if(!query.city&&!awaitingCity){
+        setContext(full);setAwaitingCity(true)
+        setNotice('Em qual cidade você gostaria de ser atendida? Pode escrever apenas a cidade e o estado. Se preferir, responda “online”.')
+        return
+      }
+      setAwaitingCity(false);setContext(full)
+      const {city,uf}=query
       const onlineOnly=!city
-      const effective={...query,city,uf,modes:onlineOnly?['online']:query.modes}
+      const effective={...query,modes:onlineOnly?['online']:refinement?interpretCareSearch(message).modes:query.modes}
       setSummary(summarizeCareSearch(effective))
       setBusy(true);setNotice('')
       try{
-        const results=rankCareCandidates(await searchPremiumCareCity(city,uf),effective)
+        let results=rankCareCandidates(await searchPremiumCareCity(city,uf),effective)
+        let usedOnline=onlineOnly
+        if(city&&!results.length&&(!effective.modes.length||effective.modes.includes('online'))){
+          results=rankCareCandidates(await searchPremiumCareCity('',''),{...effective,modes:['online']})
+          usedOnline=results.length>0
+        }
         setMatches(results)
         if(onlineOnly)setNotice(`Busca sem localização confirmada: mostramos apenas opções online relacionadas.${results.length?'':' Nenhum serviço online compatível foi encontrado.'} Para refinar, informe cidade e UF ou use a busca tradicional abaixo.`)
+        else if(usedOnline)setNotice('Não encontramos opções compatíveis nessa cidade. Estas sugestões oferecem atendimento online.')
         else if(!results.length)setNotice('Nenhum serviço Premium compatível foi encontrado nessa cidade. Você pode tentar outra cidade ou retirar a preferência de modalidade.')
       }catch{setNotice('Não foi possível consultar o diretório agora. Tente novamente.')}
       finally{setBusy(false)}
     }}>
-      <label className="field"><span>Cidade e UF (opcional)</span><input value={location} onChange={event=>setLocation(event.target.value)} placeholder="São Paulo, SP"/></label>
-      <button className="btn btn-secondary" type="button" disabled={locating||busy} onClick={locate}>{locating?'Identificando cidade…':'Usar minha localização aproximada'}</button>
-      <p className="muted">Ao usar a localização, coordenadas arredondadas são enviadas ao BigDataCloud para identificar a cidade. Sem isso, você também pode buscar online.</p>
-      <label className="field"><span>Necessidade, modalidade e cidade</span><textarea rows={2} maxLength={500} value={input} onChange={event=>setInput(event.target.value)} placeholder="Digite ou fale o que procura, por exemplo: fisioterapia pélvica"/></label>
+      <div className="care-prompt">
+        <textarea aria-label="Sua cidade e como podemos ajudar" rows={2} maxLength={500} value={input} onChange={event=>setInput(event.target.value)} placeholder={awaitingCity?'Ex: São Paulo, SP ou online':'Ex: Moro em São Paulo e meu bebê de 4 meses está com dificuldade na amamentação e refluxo...'}/>
+        <button className="btn btn-primary" aria-label="Enviar mensagem" disabled={busy||listening||!input.trim()}><Send size={18}/></button>
+      </div>
+      <a className="care-search-help" href="#buscar-profissionais">Se preferir, você pode buscar diretamente pelo profissional e cidade no campo de busca logo abaixo.</a>
       <div className="care-search-actions">
-      <button className="btn btn-primary" disabled={busy||locating||listening||!input.trim()}><Search size={17}/>{busy?'Buscando…':'Buscar profissionais'}</button>
       {Recognition&&<>{!voiceConsent&&<button className="btn btn-secondary" type="button" disabled={busy} onClick={()=>setVoiceConsent(true)}><Mic size={17}/> Falar</button>}
         {listening&&<span role="status">Ouvindo…</span>}
         {voiceConsent&&!listening&&<p>O reconhecimento de voz pode enviar áudio ao provedor do seu navegador. Evite nomes e detalhes íntimos. <button className="btn btn-secondary" type="button" disabled={busy} onClick={startVoice}>Concordo, ativar microfone</button></p>}
@@ -89,10 +89,13 @@ export function CareSearch(){
       </div>
       <div className="care-search-examples" aria-label="Exemplos de busca"><span>Experimente:</span>{['Apoio à amamentação online em São Paulo, SP','Acompanhamento pós-parto em Recife, PE','Introdução alimentar em Curitiba, PR'].map(example=><button className="btn btn-secondary btn-small" type="button" disabled={busy||listening} key={example} onClick={()=>setInput(example)}>{example}</button>)}</div>
     </form>
-    <p className="muted">Revise o texto antes de buscar. A busca não faz diagnóstico nem atende emergências.</p>
-    <div role="status">
+    <p className="muted">Revise o texto antes de buscar. A busca ajuda a encontrar atendimento, mas não substitui avaliação profissional nem atendimento de emergência.</p>
+    <div className={submitted?'care-conversation':undefined} role="status">
+      {submitted&&<strong>Assistente MaterPlace</strong>}
+      {busy&&<p>Consultando profissionais Premium…</p>}
       {summary&&<><h3>Resumo da sua busca</h3><p>{summary}</p></>}
-      {notice}
+      {notice&&<p>{notice}</p>}
+      {summary&&!busy&&<small>Para refinar, escreva “online”, “presencial” ou “a domicílio”.</small>}
     </div>
     {matches.length>0&&<h3>Profissionais Premium sugeridas</h3>}
     {matches.map(({candidate,service,evidence})=><article key={candidate.id} className="card">
@@ -102,7 +105,12 @@ export function CareSearch(){
       <ul>{evidence.map(item=><li key={item.topic}>{item.topic} · {item.source} do serviço: “{item.excerpt}”</li>)}</ul>
       {(service.modes||[]).length>0&&<p>{service.modes!.map(mode=>modeNames[mode]||mode).join(' · ')}</p>}
       {candidate.specialties?.length>0&&<p>Especialidades informadas: {candidate.specialties.join(' · ')}</p>}
-      <Link to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Ver perfil</Link>
+      <Link className="btn btn-primary" to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Conhecer profissional</Link>
     </article>)}
+    <section className="care-search-reading" aria-label="Continue aprendendo">
+      <h3>Continue aprendendo</h3>
+      <p>{reading.some(item=>item.score>0)?'Leituras selecionadas a partir dos termos da sua busca.':'Leia também as publicações recentes da MaterPlace.'}</p>
+      {reading.length?<ul>{reading.map(({article})=><li key={article.id}><Link to={`/noticias/${article.slug}`}>{article.title}</Link></li>)}</ul>:<Link to="/#mais-lidas-parte-2">Explorar matérias da MaterPlace</Link>}
+    </section>
   </section>
 }
