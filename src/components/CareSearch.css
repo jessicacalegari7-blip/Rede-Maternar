@@ -3,16 +3,12 @@
 .care-search-actions{margin-top:.8rem}
 .care-search textarea{width:100%;min-height:5rem;background:#fff;font-size:1rem}
 .care-search article{margin-top:.75rem;background:#fff}
-.care-search-brand{border-radius:14px;background:linear-gradient(115deg,#dfbb57,#f1d77e);border:1px solid #cba442;color:#0d2b23;text-align:center;padding:clamp(.875rem,2vw,1.4rem) clamp(1.5rem,5vw,4rem);margin-bottom:.8rem}
-.care-search-brand{position:relative;isolation:isolate;overflow:hidden}
-.care-search-brand::before{content:"";position:absolute;z-index:-1;inset:0;margin:auto;width:clamp(90px,18vw,160px);height:100%;opacity:.48;pointer-events:none;background:url('/brand/materplace-symbol.png') no-repeat center/contain;filter:grayscale(1) brightness(.8) contrast(2);mix-blend-mode:screen}
-.care-title-name,.care-title-today{font-size:1.17em;font-weight:800}
-.care-title-name{color:#354625}
-.care-title-today{color:#fff;text-shadow:0 1px 2px #564018,0 0 2px #564018}
+.care-search-brand{border-radius:15px;background:radial-gradient(circle at 15% 100%,#56745f 0,#0d2b23 48%,#071e18 100%);color:#fff;padding:clamp(.875rem,2vw,1.25rem);margin-bottom:.8rem}
+.care-title-name,.care-title-today{color:#efb83f}
 .care-search-reading{border-top:1px solid #d9c799;margin-top:1.25rem;padding-top:1rem}
 .care-search-reading ul{padding-inline-start:1.2rem;display:grid;gap:.65rem}
 .care-search-reading a{color:#355643;text-decoration:underline;text-underline-offset:.18em}
-.care-search-brand :is(h1,h2){font-size:clamp(1.2rem,2.5vw,1.85rem);line-height:1.25;font-weight:650;color:inherit;margin:0 auto;max-width:46ch;text-wrap:balance}
+.care-search-brand :is(h1,h2){font-size:clamp(1.45rem,2.3vw,2.15rem);line-height:1.15;font-weight:800;color:inherit;margin:0;text-wrap:pretty}
 .care-prompt{display:flex;align-items:flex-end;gap:.5rem;background:#fff;border:1px solid #c8ba99;border-radius:20px;padding:.5rem;min-width:0}
 .care-prompt:focus-within{outline:2px solid #56745f;outline-offset:2px}
 .care-prompt textarea{flex:1;min-width:0;min-height:3.2rem;border:0;box-shadow:none;resize:vertical}
