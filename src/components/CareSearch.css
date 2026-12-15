@@ -8,7 +8,9 @@
 .care-search-reading{border-top:1px solid #d9c799;margin-top:1.25rem;padding-top:1rem}
 .care-search-reading ul{padding-inline-start:1.2rem;display:grid;gap:.65rem}
 .care-search-reading a{color:#355643;text-decoration:underline;text-underline-offset:.18em}
-.care-search-brand :is(h1,h2){font-size:clamp(1.45rem,2.3vw,2.15rem);line-height:1.15;font-weight:800;color:inherit;margin:0;text-wrap:pretty}
+.care-search-brand :is(h1,h2){font-size:clamp(1.45rem,2.3vw,2.15rem);color:inherit;margin:0;text-wrap:pretty}
+@media(max-width:760px){.care-search-brand :is(h1,h2){font-size:1.65rem;line-height:1.15}}
+@media(max-width:420px){.care-search-brand :is(h1,h2){font-size:1.5rem}}
 .care-prompt{display:flex;align-items:flex-end;gap:.5rem;background:#fff;border:1px solid #c8ba99;border-radius:20px;padding:.5rem;min-width:0}
 .care-prompt:focus-within{outline:2px solid #56745f;outline-offset:2px}
 .care-prompt textarea{flex:1;min-width:0;min-height:3.2rem;border:0;box-shadow:none;resize:vertical}
