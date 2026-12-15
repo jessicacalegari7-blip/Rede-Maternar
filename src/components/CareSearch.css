@@ -30,6 +30,20 @@
 .portal-home .portal-care-search{padding-block:.25rem clamp(.65rem,1.4vw,1.25rem)}
 .portal-home .portal-premium-button{min-width:0;white-space:normal;text-align:center;line-height:1.25}
 .portal-home .portal-premium-button svg{flex-shrink:0}
+.portal-home-actions{display:flex;flex-direction:row-reverse;align-items:center;gap:9px;min-width:0}
+.portal-home-actions .professional-access{flex-shrink:0}
+@media(max-width:760px){
+  .portal-home > .portal-topbar{grid-template-columns:minmax(0, .85fr) minmax(0, 1.15fr);gap:.5rem}
+  .portal-home-actions{display:contents}
+  .portal-home > .portal-topbar > a:first-child{grid-area:2 / 1}
+  .portal-home > .portal-topbar > a:first-child .brand{max-width:100%;margin:0}
+  .portal-home .portal-home-actions .professional-access{grid-area:1 / 1 / auto / -1;justify-self:center;width:auto;min-height:44px;padding:.25rem .7rem;gap:.4rem}
+  .portal-home-actions .professional-access svg{width:17px;height:17px}
+  .portal-home-actions .professional-access strong{font-size:.85rem}
+  .portal-home-actions .professional-access small{display:none}
+  .portal-home .portal-home-actions .portal-premium-button{grid-area:2 / 2;justify-content:center;min-height:44px;padding:.5rem;gap:.3rem;font-size:.75rem;overflow-wrap:anywhere}
+  .portal-home-actions .portal-premium-button svg{width:15px}
+}
 .care-user-message,.care-assistant-message{width:fit-content;max-width:min(90%,48rem);padding:.65rem .9rem;overflow-wrap:anywhere}
 .care-user-message{margin:0 0 .55rem auto;border-radius:14px 14px 4px 14px;background:#e4efdf}
 .care-assistant-message{margin:0 auto .65rem 0;border:1px solid #e4dac4;border-radius:14px 14px 14px 4px;background:#fcf8ee}
