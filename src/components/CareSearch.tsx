@@ -70,7 +70,7 @@ export function CareSearch({home=false}:{home?:boolean}){
   }
   return <section className="card care-search" aria-labelledby="care-search-title">
     <div className="care-search-brand">
-      <Heading id="care-search-title">Em que a Materplace pode te orientar hoje?</Heading>
+      <Heading id="care-search-title">Em que a <span className="care-title-name">MaterPlace</span> pode te orientar <span className="care-title-today">hoje</span>?</Heading>
     </div>
     <div className={lastMessage?'care-conversation':undefined} aria-label="Conversa com o Assistente MaterPlace">
     {history.map(({message,reply},index)=><div className="care-dialogue-turn" key={index}>
@@ -104,13 +104,16 @@ export function CareSearch({home=false}:{home?:boolean}){
       {candidate.specialties?.length>0&&<p>Especialidades informadas: {candidate.specialties.join(' · ')}</p>}
       <Link className="btn btn-primary" to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Conhecer profissional</Link>
     </article>)}
+    {summary&&!busy&&<div className="care-search-followup">
+      <a className="care-search-help" href="#buscar-profissionais">Se preferir, busque diretamente por profissional e cidade.</a>
+      <p className="muted care-search-note">A busca não substitui avaliação profissional nem atendimento de emergência.</p>
+    </div>}
     <form onSubmit={event=>{event.preventDefault();void sendMessage(input)}}>
       <div className="care-prompt">
         <textarea aria-label="Sua cidade e como podemos ajudar" rows={2} maxLength={500} value={input} onChange={event=>setInput(event.target.value)} placeholder={awaitingCity?'Ex: São Paulo, SP ou online':'Ex: Moro em São Paulo e meu bebê de 4 meses está com dificuldade na amamentação e refluxo...'}/>
         {Recognition&&<button className="btn care-microphone" type="button" aria-label={listening?'Cancelar gravação':'Buscar por voz'} aria-pressed={listening} disabled={busy} onClick={()=>listening?speech.current?.abort():setVoiceConsent(open=>!open)}><Mic size={19} aria-hidden="true"/></button>}
         <button type="submit" className="btn btn-primary" aria-label="Enviar mensagem" disabled={busy||listening||!input.trim()}><Send size={18}/></button>
       </div>
-      <a className="care-search-help" href="#buscar-profissionais">Se preferir, busque diretamente por profissional e cidade.</a>
       <div className="care-search-actions">
       {!busy&&!listening&&(awaitingCity||summary)&&<div className="care-search-actions" aria-label="Sugestões de resposta">
         {(awaitingCity?['Online']:['Online','Presencial','A domicílio']).map(option=><button key={option} type="button" className="btn btn-secondary btn-small" onClick={()=>void sendMessage(option)}>{awaitingCity?'Buscar online sem cidade':option}</button>)}
@@ -121,7 +124,6 @@ export function CareSearch({home=false}:{home?:boolean}){
       </div>
     </form>
     </div>
-    <p className="muted care-search-note">Revise antes de enviar. A busca não substitui avaliação profissional nem atendimento de emergência.</p>
   </section>
 
   async function sendMessage(raw:string){

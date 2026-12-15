@@ -5,9 +5,10 @@
 .care-search article{margin-top:.75rem;background:#fff}
 .care-search-brand{border-radius:14px;background:linear-gradient(115deg,#dfbb57,#f1d77e);border:1px solid #cba442;color:#0d2b23;text-align:center;padding:clamp(.875rem,2vw,1.4rem) clamp(1.5rem,5vw,4rem);margin-bottom:.8rem}
 .care-search-brand{position:relative;isolation:isolate;overflow:hidden}
-.care-search-brand::before,.care-search-brand::after{content:"";position:absolute;z-index:-1;inset-block:0;width:clamp(50px,12%,120px);opacity:.22;pointer-events:none;background:#0d2b23;mask:url('/brand/materplace-symbol.png') no-repeat center/contain}
-.care-search-brand::before{inset-inline-start:0}
-.care-search-brand::after{inset-inline-end:0}
+.care-search-brand::before{content:"";position:absolute;z-index:-1;inset:0;margin:auto;width:clamp(90px,18vw,160px);height:100%;opacity:.48;pointer-events:none;background:url('/brand/materplace-symbol.png') no-repeat center/contain;filter:grayscale(1) brightness(.8) contrast(2);mix-blend-mode:screen}
+.care-title-name,.care-title-today{font-size:1.17em;font-weight:800}
+.care-title-name{color:#0d2b23}
+.care-title-today{color:#683d17}
 .care-search-reading{border-top:1px solid #d9c799;margin-top:1.25rem;padding-top:1rem}
 .care-search-reading ul{padding-inline-start:1.2rem;display:grid;gap:.65rem}
 .care-search-reading a{color:#355643;text-decoration:underline;text-underline-offset:.18em}
@@ -26,7 +27,7 @@
 .care-search-help:hover,.care-search-help:focus-visible{color:#fff0b0}
 .care-conversation{margin-top:1rem;padding:1rem;border-radius:16px;background:#fff;border:1px solid #e0d8c8}
 @media(prefers-reduced-motion:no-preference){html:has(.care-search-help){scroll-behavior:smooth}.care-conversation{animation:care-reveal .2s ease-out}@keyframes care-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
-@media(max-width:480px){.care-search-actions>.btn{flex:1;justify-content:center}.care-search-brand::before,.care-search-brand::after{opacity:.13}}
+@media(max-width:480px){.care-search-actions>.btn{flex:1;justify-content:center}}
 .portal-home:has(> .portal-care-search) > .portal-topbar{padding-bottom:.5rem}
 .portal-home .portal-care-search{padding-block:.25rem clamp(.65rem,1.4vw,1.25rem)}
 .portal-home .portal-premium-button{min-width:0;white-space:normal;text-align:center;line-height:1.25}
