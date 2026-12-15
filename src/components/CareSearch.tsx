@@ -107,17 +107,17 @@ export function CareSearch({home=false}:{home?:boolean}){
     <form onSubmit={event=>{event.preventDefault();void sendMessage(input)}}>
       <div className="care-prompt">
         <textarea aria-label="Sua cidade e como podemos ajudar" rows={2} maxLength={500} value={input} onChange={event=>setInput(event.target.value)} placeholder={awaitingCity?'Ex: São Paulo, SP ou online':'Ex: Moro em São Paulo e meu bebê de 4 meses está com dificuldade na amamentação e refluxo...'}/>
+        {Recognition&&<button className="btn care-microphone" type="button" aria-label={listening?'Cancelar gravação':'Buscar por voz'} aria-pressed={listening} disabled={busy} onClick={()=>listening?speech.current?.abort():setVoiceConsent(open=>!open)}><Mic size={19} aria-hidden="true"/></button>}
         <button type="submit" className="btn btn-primary" aria-label="Enviar mensagem" disabled={busy||listening||!input.trim()}><Send size={18}/></button>
       </div>
-      <a className="care-search-help" href="#buscar-profissionais">Se preferir, você pode buscar diretamente pelo profissional e cidade no campo de busca logo abaixo.</a>
+      <a className="care-search-help" href="#buscar-profissionais">Se preferir, busque diretamente por profissional e cidade.</a>
       <div className="care-search-actions">
       {!busy&&!listening&&(awaitingCity||summary)&&<div className="care-search-actions" aria-label="Sugestões de resposta">
         {(awaitingCity?['Online']:['Online','Presencial','A domicílio']).map(option=><button key={option} type="button" className="btn btn-secondary btn-small" onClick={()=>void sendMessage(option)}>{awaitingCity?'Buscar online sem cidade':option}</button>)}
       </div>}
-      {Recognition&&<>{!voiceConsent&&<button className="btn btn-secondary" type="button" disabled={busy} onClick={()=>setVoiceConsent(true)}><Mic size={17}/> Falar</button>}
+      {Recognition&&<>
         {listening&&<span role="status">Ouvindo…</span>}
-        {voiceConsent&&!listening&&<p>O reconhecimento de voz pode enviar áudio ao provedor do seu navegador. Evite nomes e detalhes íntimos. <button className="btn btn-secondary" type="button" disabled={busy} onClick={startVoice}>Concordo, ativar microfone</button></p>}
-        {listening&&<button className="btn btn-secondary" type="button" onClick={()=>speech.current?.abort()}>Cancelar gravação</button>}</>}
+        {voiceConsent&&!listening&&<p>O reconhecimento de voz pode enviar áudio ao provedor do seu navegador. Evite nomes e detalhes íntimos. <button className="btn btn-secondary" type="button" disabled={busy} onClick={startVoice}>Concordo, ativar microfone</button></p>}</>}
       </div>
     </form>
     </div>
