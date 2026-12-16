@@ -103,9 +103,14 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
           if(excerpt)evidence.push({topic:'Termos em comum',source:'descrição',excerpt,score:2})
         }
       }
-      const score=evidence.reduce((total,item)=>total+item.score,0)+(evidence.some(item=>item.topic==='Amamentação')&&lactationSpecialty?10:0)+(evidence.length&&!query.topics.length?overlaps(query.keywords,terms(qualifications)).length:0)
-      return score?[{service,score,evidence}]:[]
-    }).sort((a,b)=>b.score-a.score)
+      const lactationMatch=evidence.some(item=>item.topic==='Amamentação')
+      const wantsWeaning=query.keywords.some(word=>word.startsWith('desmam'))
+      const isWeaning=/\bdesmam/.test(normalize(service.name||''))
+      const isFeeding=/amament|lacta/.test(normalize(service.name||''))
+      const intentBoost=lactationMatch&&(wantsWeaning?isWeaning:isFeeding&&!isWeaning)?4:0
+      const score=evidence.reduce((total,item)=>total+item.score,0)+(lactationMatch&&lactationSpecialty?10:0)+(evidence.length&&!query.topics.length?overlaps(query.keywords,terms(qualifications)).length:0)
+      return score?[{service,score,evidence,intentBoost}]:[]
+    }).sort((a,b)=>b.score+b.intentBoost-a.score-a.intentBoost)
     if(matches.length)return [{candidate,...matches[0]}]
     if(lactationSpecialty&&!candidate.services.length&&query.city&&!query.modes.length)return [{candidate,service:{name:null,description:null,modes:[]},score:6,evidence:[{topic:'Amamentação',source:'especialidade cadastrada',excerpt:lactationSpecialty,score:6}]}]
     return []

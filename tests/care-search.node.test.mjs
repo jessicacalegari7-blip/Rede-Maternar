@@ -31,6 +31,16 @@ test('dificuldade na mamada prioriza consultoria cadastrada e não recomenda dou
   assert.deepEqual(rankCareCandidates([consultant],{...query,modes:['online']}),[])
 })
 
+test('prioriza amamentação para dificuldade na mamada e desmame quando solicitado',()=>{
+  const profile={id:'1',full_name:'Consultora',public_slug:null,bio:null,specialties:['Consultora de Amamentação'],services:['Consultoria de Desmame','Consultoria de Amamentação'].map(name=>({name,description:null,modes:['presencial']}))}
+  const first=resolveCareTurn('meu bebê não mama direito',null,false)
+  const next=resolveCareTurn('estou em São Paulo',first.query,first.askCity)
+  for(const services of [profile.services,[...profile.services].reverse()]){
+    assert.equal(rankCareCandidates([{...profile,services}],next.query)[0]?.service.name,'Consultoria de Amamentação')
+    assert.equal(rankCareCandidates([{...profile,services}],interpretCareSearch('Quero apoio no desmame em São Paulo'))[0]?.service.name,'Consultoria de Desmame')
+  }
+})
+
 test('busca de nutricionista infantil em São Paulo usa especialidade e serviço, sem exigir UF',()=>{
   const query=interpretCareSearch('preciso de nutricionista infantil em São Paulo')
   assert.equal(query.city,'São Paulo')
