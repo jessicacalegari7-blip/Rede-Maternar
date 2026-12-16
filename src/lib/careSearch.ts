@@ -65,7 +65,8 @@ export function resolveCareTurn(message:string,previous:CareQuery|null,awaitingC
   if(previous&&place&&!query.topics.length&&!query.modes.length&&(place[1]||place[3]||(awaitingCity&&/^\p{Lu}/u.test(place[2])&&!/^(?:quero|preciso|busco|meu|minha|gostaria)\b/i.test(place[2])&&place[2].trim().split(/\s+/).length<=4))){
     return {query:{...previous,city:place[2].trim(),uf:place[3]?.toUpperCase()||''},askCity:false,refined:true}
   }
-  return {query,askCity:!query.city&&!query.modes.includes('online'),refined:false}
+  const next=!query.city&&previous?.city?{...query,city:previous.city,uf:previous.uf}:query
+  return {query:next,askCity:!next.city&&!next.modes.includes('online'),refined:false}
 }
 
 export function summarizeCareSearch(query:ReturnType<typeof interpretCareSearch>){

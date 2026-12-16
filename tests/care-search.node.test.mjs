@@ -35,9 +35,15 @@ test('prioriza amamentação para dificuldade na mamada e desmame quando solicit
   const profile={id:'1',full_name:'Consultora',public_slug:null,bio:null,specialties:['Consultora de Amamentação'],services:['Consultoria de Desmame','Consultoria de Amamentação'].map(name=>({name,description:null,modes:['presencial']}))}
   const first=resolveCareTurn('meu bebê não mama direito',null,false)
   const next=resolveCareTurn('estou em São Paulo',first.query,first.askCity)
+  const followup=resolveCareTurn('agora quero ajuda com o desmame',next.query,next.askCity)
+  assert.equal(followup.query.city,'São Paulo')
+  assert.equal(followup.askCity,false)
+  assert.equal(followup.refined,false)
+  assert.equal(resolveCareTurn('quero ajuda com desmame em Recife, PE',next.query,false).query.city,'Recife')
+  assert.equal(resolveCareTurn('sem cidade',next.query,false).query.city,'')
   for(const services of [profile.services,[...profile.services].reverse()]){
     assert.equal(rankCareCandidates([{...profile,services}],next.query)[0]?.service.name,'Consultoria de Amamentação')
-    assert.equal(rankCareCandidates([{...profile,services}],interpretCareSearch('Quero apoio no desmame em São Paulo'))[0]?.service.name,'Consultoria de Desmame')
+    assert.equal(rankCareCandidates([{...profile,services}],followup.query)[0]?.service.name,'Consultoria de Desmame')
   }
 })
 
