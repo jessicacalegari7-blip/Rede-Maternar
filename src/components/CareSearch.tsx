@@ -174,12 +174,13 @@ export function CareSearch({home=false}:{home?:boolean}){
           results=rankCareCandidates(await searchPremiumCareCity('',''),{...effective,modes:['online']})
           usedOnline=results.length>0
         }
-        const localAlternatives=results.length?[]:rankLocalCareAlternatives(candidates,effective)
+        const onlineRequested=effective.modes.length===1&&effective.modes[0]==='online'
+        const localAlternatives=results.length||onlineRequested?[]:rankLocalCareAlternatives(candidates,effective)
         setAlternatives(localAlternatives.length>0)
         setMatches(results.length?results:localAlternatives)
         if(onlineOnly)setNotice(`Busca sem localização confirmada: mostramos apenas opções online relacionadas.${results.length?'':' Nenhum serviço online compatível foi encontrado.'} Para refinar, informe cidade e UF ou use a busca tradicional abaixo.`)
         else if(usedOnline)setNotice('Não encontramos opções compatíveis nessa cidade. Estas sugestões oferecem atendimento online.')
-        else if(!results.length&&effective.modes.length===1&&effective.modes[0]==='online'&&effective.topics.some(topic=>topic.label==='Amamentação')&&!effective.keywords.some(word=>word.startsWith('desmam')))setNotice(`Não encontramos consultoria de amamentação online compatível.${localAlternatives.length?' Veja abaixo as opções presenciais em '+city+'.':''}`)
+        else if(!results.length&&onlineRequested)setNotice('Não encontramos atendimento online compatível. Se quiser, escolha “Presencial” para buscar nessa modalidade.')
         else if(localAlternatives.length)setNotice('Não encontramos atendimento compatível na modalidade solicitada. Veja, abaixo, opções na mesma cidade em outras modalidades.')
         else if(!results.length)setNotice('Nenhum serviço Premium compatível foi encontrado nessa cidade. Você pode tentar outra cidade ou retirar a preferência de modalidade.')
       }catch{setNotice('Não foi possível consultar o diretório agora. Tente novamente.')}

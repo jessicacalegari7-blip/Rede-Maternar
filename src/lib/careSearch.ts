@@ -64,7 +64,7 @@ type CareQuery=ReturnType<typeof interpretCareSearch>
 export function resolveCareTurn(message:string,previous:CareQuery|null,awaitingCity:boolean){
   const input=message.trim().replace(/[.!?]+$/,'')
   const simple=normalize(input)
-  const mode=simple.match(/^(?:(?:prefiro|quero|somente|apenas|e)\s+)?(?:(?:apoio|atendimento)\s+)?(online|presencial|a domicilio|em casa)$/)?.[1]
+  const mode=simple.match(/^(?:(?:prefiro|quero|somente|apenas|e)\s+)?(?:(?:apoio|atendimento)\s+)?(online|presencial|a domicilio|em casa)$/)?.[1]??(/^(?:(?:quero ver|mostre|mostrar|ver)\s+)?(?:as\s+)?opcoes presenciais$/.test(simple)?'presencial':undefined)
   const withoutCity=simple==='sem cidade'||(awaitingCity&&mode==='online')
   const place=input.match(/^(?:(moro em|estou em|estou e|em|cidade:)\s*)?([\p{L}][\p{L} .'-]{1,74})(?:\s*[,/-]\s*([A-Za-z]{2}))?$/iu)
   const query=interpretCareSearch(input)
