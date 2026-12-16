@@ -60,6 +60,12 @@ test('mamada online não usa desmame e só oferece consultório local como alter
   ]}
   assert.deepEqual(rankCareCandidates([candidate],query),[])
   assert.equal(rankLocalCareAlternatives([candidate],query)[0]?.service.name,'Consultoria de Amamentação')
+  const weaning=resolveCareTurn('agora quero ajuda com o desmame',query,false).query
+  assert.equal(weaning.city,'São Paulo')
+  assert.deepEqual(weaning.modes,['online'])
+  const inPerson={...candidate,id:'2',services:[{...candidate.services[0],modes:['presencial']}]}
+  assert.deepEqual(rankCareCandidates([inPerson,candidate],weaning).map(match=>[match.candidate.id,match.service.name]),[['1','Consultoria de Desmame']])
+  assert.deepEqual(resolveCareTurn('agora quero ajuda com o desmame presencial',query,false).query.modes,['presencial'])
   assert.deepEqual(rankLocalCareAlternatives([candidate],{...query,city:''}),[])
 })
 
