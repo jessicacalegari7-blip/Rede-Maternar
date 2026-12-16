@@ -2,7 +2,17 @@ const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/
 const ignored=new Set('preciso quero gostaria ajuda atendimento consulta profissional profissionais para pela pelo com sem minha meu meus sua seu uma umas uns dos das aos nas nos que tem tenho esta estou quem como perto cidade presencial consultorio online videochamada domicilio domiciliar casa'.split(' '))
 const terms=(value:string)=>[...new Set((normalize(value).match(/[a-z]{3,}/g)||[]).filter(word=>!ignored.has(word)).map(word=>word.replace(/s$/,'')))]
 const overlaps=(left:string[],right:string[])=>left.filter(word=>right.some(other=>other===word||(word.length>=6&&other.length>=6&&other.slice(0,-1)===word.slice(0,-1))))
-const editorialTerms=(query:string)=>[...interpretCareSearch(query).keywords,...interpretCareSearch(query).topics.flatMap(topic=>terms(topic.label))]
+const editorialThemes=[
+  /\b(?:vacin\w*|imuniz\w*|carteirinha de vacinas?|calendario vacinal)\b/,
+  /\b(?:pos[- ]?parto|puerper\w*|depois do parto|apos o parto|loquios)\b/,
+  /\b(?:aliment\w*|comida|refeic\w*|seletividade alimentar|solidos)\b/,
+  /\b(?:sono|son[eo]ca[s]?|dorm\w*|acorda\w*|despert\w*)\b/,
+]
+const editorialNoise=new Set(['quai','qual','sobre','quando','onde','saber','duvida','criar','hoje','agora','pode','podem','bebe','filho','crianca','ano','mes'])
+const editorialTerms=(query:string)=>{
+  const {keywords,topics}=interpretCareSearch(query)
+  return [...new Set([...keywords,...topics.flatMap(topic=>terms(topic.label))])].filter(word=>!editorialNoise.has(word)&&word!=='quais')
+}
 export function editorialCareExcerpt(article:{status:string;isDemo:boolean;content:string},query:string){
   if(article.status!=='published'||article.isDemo)return null
   const keywords=editorialTerms(query)
@@ -15,11 +25,15 @@ export function editorialCareExcerpt(article:{status:string;isDemo:boolean;conte
 }
 export function relatedCareArticles<T extends {title:string;category:string;excerpt:string;status:string;isDemo:boolean}>(articles:T[],query:string){
   const keywords=editorialTerms(query)
+  const subject=keywords.join(' ')
+  const themes=editorialThemes.filter(theme=>theme.test(subject))
   return articles.filter(article=>article.status==='published'&&!article.isDemo)
     .map(article=>{
       const title=overlaps(keywords,terms(article.title)).length
       const excerpt=overlaps(keywords,terms(article.excerpt)).length
-      return {article,score:title||excerpt?5*title+2*excerpt+overlaps(keywords,terms(article.category)).length:0}
+      const heading=normalize(article.title+' '+article.category)
+      const thematic=themes.filter(theme=>theme.test(heading)).length
+      return {article,score:(!themes.length||thematic)&&(title||excerpt||thematic)?5*title+2*excerpt+8*thematic+overlaps(keywords,terms(article.category)).length:0}
     })
     .sort((a,b)=>b.score-a.score).slice(0,3)
 }
@@ -70,7 +84,7 @@ export function resolveCareTurn(message:string,previous:CareQuery|null,awaitingC
   const query=interpretCareSearch(input)
   if(previous&&withoutCity)return {query:{...previous,city:'',uf:'',modes:['online']},askCity:false,refined:true}
   if(previous&&mode)return {query:{...previous,modes:[mode==='a domicilio'||mode==='em casa'?'domiciliar':mode]},askCity:!previous.city&&mode!=='online',refined:true}
-  if(previous&&place&&!query.topics.length&&!query.modes.length&&(place[1]||place[3]||(awaitingCity&&/^\p{Lu}/u.test(place[2])&&!/^(?:quero|preciso|busco|meu|minha|gostaria)\b/i.test(place[2])&&place[2].trim().split(/\s+/).length<=4))){
+  if(previous&&place&&(!query.city||!query.keywords.length)&&!query.topics.length&&!query.modes.length&&(place[1]||place[3]||(awaitingCity&&/^\p{Lu}/u.test(place[2])&&!/^(?:quero|preciso|busco|meu|minha|gostaria)\b/i.test(place[2])&&place[2].trim().split(/\s+/).length<=4))){
     return {query:{...previous,city:place[2].trim(),uf:place[3]?.toUpperCase()||''},askCity:false,refined:true}
   }
   const next={

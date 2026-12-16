@@ -79,6 +79,26 @@ test('busca de nutricionista infantil em São Paulo usa especialidade e serviço
   assert.deepEqual(rankCareCandidates([{...profile,specialties:['Doula']}],query),[])
 })
 
+test('Maia cruza novas dúvidas com matérias do portal em cidades diferentes',()=>{
+  let previous=null
+  for(const [question,city,topic] of [
+    ['Quais vacinas meu bebê precisa em Campinas, SP?','Campinas',/vacin|sarampo|imuniz/i],
+    ['Sangramento depois do parto em Recife, PE','Recife',/parto|lóquios|puerp/i],
+    ['Introdução alimentar em Curitiba, PR','Curitiba',/aliment|comida|refei/i],
+    ['Meu bebê acorda várias vezes em São Paulo, SP','São Paulo',/sono|dorm|acord/i],
+  ]){
+    const turn=resolveCareTurn(question,previous,false)
+    const [result]=relatedCareArticles(fallbackArticles(),question)
+    assert.equal(turn.refined,false)
+    assert.equal(turn.query.city,city)
+    assert.ok(result.score>0)
+    assert.match(result.article.title,topic)
+    assert.ok(result.article.excerpt.trim())
+    previous=turn.query
+  }
+  assert.equal(resolveCareTurn('em Campinas',previous,false).refined,true)
+})
+
 test('Maia encontra a matéria sobre primeiros sintomas e reconhece o obstetra citado',()=>{
   const question='Quais são os primeiros sintomas da gravidez?'
   const results=relatedCareArticles(fallbackArticles(),question)
