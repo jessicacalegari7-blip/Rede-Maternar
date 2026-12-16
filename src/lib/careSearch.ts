@@ -111,7 +111,10 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
       const score=evidence.reduce((total,item)=>total+item.score,0)+(lactationMatch&&lactationSpecialty?10:0)+(evidence.length&&!query.topics.length?overlaps(query.keywords,terms(qualifications)).length:0)
       return score?[{service,score,evidence,intentBoost}]:[]
     }).sort((a,b)=>b.score+b.intentBoost-a.score-a.intentBoost)
-    if(matches.length)return [{candidate,...matches[0]}]
+    if(matches.length){
+      const {service,score,evidence}=matches[0]
+      return [{candidate,service,score,evidence}]
+    }
     if(lactationSpecialty&&!candidate.services.length&&query.city&&!query.modes.length)return [{candidate,service:{name:null,description:null,modes:[]},score:6,evidence:[{topic:'Amamentação',source:'especialidade cadastrada',excerpt:lactationSpecialty,score:6}]}]
     return []
   }).sort((a,b)=>b.score-a.score)
