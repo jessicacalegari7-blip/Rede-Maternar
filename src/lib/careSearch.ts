@@ -72,11 +72,14 @@ export function resolveCareTurn(message:string,previous:CareQuery|null,awaitingC
 export function summarizeCareSearch(query:ReturnType<typeof interpretCareSearch>){
   const labels:Record<string,string>={presencial:'no consultório',online:'online',domiciliar:'a domicílio'}
   const preference=query.modes.map(mode=>labels[mode]).join(' ou ')
-  const context=query.topics.length?`apoio em ${query.topics.map(topic=>topic.label.toLowerCase()).join(' e ')}`:'serviços relacionados ao que você descreveu'
-  return `Você procura ${context}${query.city?` na região de ${query.city}${query.uf?', '+query.uf:''}`:' sem informar uma localidade'}${preference?`, com preferência por atendimento ${preference}`:''}.`
+  const weaning=query.keywords.some(word=>word.startsWith('desmam'))
+  const subjects=query.topics.map(topic=>weaning&&topic.label==='Amamentação'?'no desmame':`em ${topic.label.toLowerCase()}`)
+  const context=subjects.length?`apoio ${subjects.join(' e ')}`:'serviços relacionados ao que você descreveu'
+  return `Você procura ${context}${query.city?` ${weaning?'em':'na região de'} ${query.city}${query.uf?', '+query.uf:''}`:' sem informar uma localidade'}${preference?`, com preferência por atendimento ${preference}`:''}.`
 }
 
 export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<typeof interpretCareSearch>){
+  const wantsWeaning=query.keywords.some(word=>word.startsWith('desmam'))
   return candidates.flatMap(candidate=>{
     const qualifications=normalize([...(candidate.specialties||[]),candidate.bio||''].join(' '))
     const lactationSpecialty=query.topics.some(topic=>topic.label==='Amamentação')&&candidate.specialties?.find(name=>/amament|lacta/.test(normalize(name)))
@@ -105,7 +108,6 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
         }
       }
       const lactationMatch=evidence.some(item=>item.topic==='Amamentação')
-      const wantsWeaning=query.keywords.some(word=>word.startsWith('desmam'))
       const isWeaning=/\bdesmam/.test(normalize(service.name||''))
       const isFeeding=/amament|lacta/.test(normalize(service.name||''))
       const intentBoost=lactationMatch&&(wantsWeaning?isWeaning:isFeeding&&!isWeaning)?4:0
@@ -114,11 +116,11 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
     }).sort((a,b)=>b.score+b.intentBoost-a.score-a.intentBoost)
     if(matches.length){
       const {service,score,evidence}=matches[0]
-      return [{candidate,service,score,evidence}]
+      return [{candidate,service,score,evidence,explicitWeaning:wantsWeaning&&evidence.some(item=>/\bdesmam/.test(normalize(item.excerpt)))}]
     }
-    if(lactationSpecialty&&!candidate.services.length&&query.city&&!query.modes.length)return [{candidate,service:{name:null,description:null,modes:[]},score:6,evidence:[{topic:'Amamentação',source:'especialidade cadastrada',excerpt:lactationSpecialty,score:6}]}]
+    if(lactationSpecialty&&!candidate.services.length&&query.city&&!query.modes.length)return [{candidate,service:{name:null,description:null,modes:[]},score:6,explicitWeaning:false,evidence:[{topic:'Amamentação',source:'especialidade cadastrada',excerpt:lactationSpecialty,score:6}]}]
     return []
-  }).sort((a,b)=>b.score-a.score)
+  }).sort((a,b)=>Number(b.explicitWeaning)-Number(a.explicitWeaning)||b.score-a.score)
 }
 
 export function rankLocalCareAlternatives(candidates:CareCandidate[],query:ReturnType<typeof interpretCareSearch>){

@@ -37,6 +37,10 @@ test('prioriza amamentação para dificuldade na mamada e desmame quando solicit
   const next=resolveCareTurn('estou em São Paulo',first.query,first.askCity)
   const followup=resolveCareTurn('agora quero ajuda com o desmame',next.query,next.askCity)
   assert.equal(followup.query.city,'São Paulo')
+  assert.equal(summarizeCareSearch(followup.query),'Você procura apoio no desmame em São Paulo.')
+  const generic={...profile,id:'2',services:[profile.services[1]]}
+  const explicit={...profile,id:'3',specialties:['Doula'],services:[profile.services[0]]}
+  assert.equal(rankCareCandidates([generic,explicit],followup.query)[0]?.candidate.id,'3')
   assert.equal(followup.askCity,false)
   assert.equal(followup.refined,false)
   assert.equal(resolveCareTurn('quero ajuda com desmame em Recife, PE',next.query,false).query.city,'Recife')
