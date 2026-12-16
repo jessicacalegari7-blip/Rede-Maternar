@@ -595,11 +595,17 @@ export async function searchPremiumCareCity(city:string,uf:string) {
   return (data??[]) as import('./careSearch').CareCandidate[]
 }
 
-export async function listCareProfilePhotos(ids:string[]){
+function careWhatsAppLink(value:string|null){
+  const digits=(value||'').replace(/\D/g,'')
+  const number=/^\d{10,11}$/.test(digits)?'55'+digits:digits
+  return /^55\d{10,11}$/.test(number)?`https://wa.me/${number}?text=${encodeURIComponent('Olá! Encontrei seu perfil na MaterPlace e gostaria de saber mais sobre seu atendimento.')}`:null
+}
+
+export async function listCareProfileContacts(ids:string[]){
   if(!ids.length)return {}
-  const {data,error}=await client().from('marketplace_professionals').select('id,profile_image_url').in('id',ids).abortSignal(AbortSignal.timeout(5000))
+  const {data,error}=await client().from('marketplace_professionals').select('id,profile_image_url,whatsapp').in('id',ids).abortSignal(AbortSignal.timeout(5000))
   if(error)throw error
-  return Object.fromEntries((data??[]).map(row=>[row.id,publicImageUrl(row.profile_image_url,160)]))
+  return Object.fromEntries((data??[]).map(row=>[row.id,{photo:publicImageUrl(row.profile_image_url,160),whatsapp:careWhatsAppLink(row.whatsapp)}]))
 }
 
 export async function listMarketplaceProfessionals(specialty='',city='') {

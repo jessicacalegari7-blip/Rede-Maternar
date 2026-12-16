@@ -4,7 +4,7 @@ import { Crown, LoaderCircle, Mic, Send } from 'lucide-react'
 import './CareSearch.css'
 import { resolveCareTurn, interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt } from '../lib/careSearch'
 import { cachedPortalArticles, getPortalArticle, listPortalArticles } from '../lib/news'
-import { listCareProfilePhotos, searchPremiumCareCity } from '../lib/operations'
+import { listCareProfileContacts, searchPremiumCareCity } from '../lib/operations'
 
 type Speech = {lang:string; start():void; abort():void; onend:()=>void; onerror:()=>void; onresult:(event:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void}
 type SpeechWindow = Window & {SpeechRecognition?:new()=>Speech;webkitSpeechRecognition?:new()=>Speech}
@@ -46,12 +46,12 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [notice,setNotice]=useState('')
   const [summary,setSummary]=useState('')
   const [matches,setMatches]=useState<ReturnType<typeof rankCareCandidates>>([])
-  const [photos,setPhotos]=useState<Record<string,string|null|undefined>>({})
+  const [contacts,setContacts]=useState<Record<string,{photo:string|null|undefined;whatsapp:string|null}>>({})
   useEffect(()=>{
     if(!matches.length)return
     let active=true
-    void listCareProfilePhotos(matches.map(({candidate})=>candidate.id))
-      .then(data=>{if(active)setPhotos(previous=>({...previous,...data}))}).catch(()=>{})
+    void listCareProfileContacts(matches.map(({candidate})=>candidate.id))
+      .then(data=>{if(active)setContacts(previous=>({...previous,...data}))}).catch(()=>{})
     return()=>{active=false}
   },[matches])
   const [alternatives,setAlternatives]=useState(false)
@@ -93,7 +93,7 @@ export function CareSearch({home=false}:{home?:boolean}){
       <div className="care-profile-header">
         <span className="care-profile-avatar" aria-hidden="true">
           {candidate.full_name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('')}
-          {photos[candidate.id]&&<img src={photos[candidate.id]||undefined} alt="" width={64} height={64} loading="lazy" onError={()=>setPhotos(previous=>({...previous,[candidate.id]:null}))}/>}
+          {contacts[candidate.id]?.photo&&<img src={contacts[candidate.id].photo||undefined} alt="" width={64} height={64} loading="lazy" onError={()=>setContacts(previous=>({...previous,[candidate.id]:{...previous[candidate.id],photo:null}}))}/>}
         </span>
         <div><span className="premium-profile-badge"><Crown size={15} aria-hidden="true"/> Perfil Premium</span><h3>{candidate.full_name}</h3></div>
       </div>
@@ -102,7 +102,10 @@ export function CareSearch({home=false}:{home?:boolean}){
       <ul>{evidence.map(item=><li key={item.topic}>{item.topic} · {item.source==='especialidade cadastrada'?item.source:item.source+' do serviço'}: “{item.excerpt}”</li>)}</ul>
       {(service.modes||[]).length>0&&<p>{service.modes!.map(mode=>modeNames[mode]||mode).join(' · ')}</p>}
       {candidate.specialties?.length>0&&<p>Especialidades informadas: {candidate.specialties.join(' · ')}</p>}
-      <Link className="btn btn-primary" to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Conhecer profissional</Link>
+      <div className="care-search-actions">
+        <Link className="btn btn-secondary" to={candidate.public_slug?`/${candidate.public_slug}`:`/perfil/${candidate.id}`}>Conhecer profissional</Link>
+        {contacts[candidate.id]?.whatsapp&&<a className="btn btn-primary" href={contacts[candidate.id].whatsapp||undefined} target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a>}
+      </div>
     </article>)}
     {summary&&!busy&&<div className="care-search-followup">
       <a className="care-search-help" href="#buscar-profissionais">Se preferir, busque diretamente por profissional e cidade.</a>
