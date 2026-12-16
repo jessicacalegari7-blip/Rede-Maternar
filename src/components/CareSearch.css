@@ -3,6 +3,8 @@
 .care-search-actions{margin-top:.8rem}
 .care-search textarea{width:100%;min-height:5rem;background:#fff;font-size:1rem}
 .care-search article{margin-top:.75rem;background:#fff}
+.care-result-group{margin-top:1rem}
+.care-search .care-result-featured{border-color:#b6932c;background:#fffaf0}
 .care-search-brand{border-radius:15px;background:radial-gradient(circle at 15% 100%,#56745f 0,#0d2b23 48%,#071e18 100%);color:#fff;padding:clamp(.875rem,2vw,1.25rem);margin-bottom:.8rem}
 .care-title-name,.care-title-today{color:#efb83f}
 .care-search-reading{border-top:1px solid #d9c799;margin-top:1.25rem;padding-top:1rem}

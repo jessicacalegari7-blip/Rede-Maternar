@@ -46,6 +46,12 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [notice,setNotice]=useState('')
   const [summary,setSummary]=useState('')
   const [matches,setMatches]=useState<ReturnType<typeof rankCareCandidates>>([])
+  const [alternatives,setAlternatives]=useState(false)
+  const weaningSearch=context?.keywords.some(word=>word.startsWith('desmam'))
+  const groups=weaningSearch?[
+    {label:alternatives?'Consultoria de desmame em outras modalidades':'Consultoria de desmame',entries:matches.filter(match=>match.explicitWeaning),featured:true},
+    {label:'Opções relacionadas à amamentação',entries:matches.filter(match=>!match.explicitWeaning),featured:false},
+  ]:[{label:alternatives?'Alternativas locais em outras modalidades':'Profissionais Premium sugeridas',entries:matches,featured:false}]
   const [contacts,setContacts]=useState<Record<string,{photo:string|null|undefined;whatsapp:string|null}>>({})
   useEffect(()=>{
     if(!matches.length)return
@@ -54,7 +60,6 @@ export function CareSearch({home=false}:{home?:boolean}){
       .then(data=>{if(active)setContacts(previous=>({...previous,...data}))}).catch(()=>{})
     return()=>{active=false}
   },[matches])
-  const [alternatives,setAlternatives]=useState(false)
   const speech=useRef<Speech|null>(null)
   useEffect(()=>()=>speech.current?.abort(),[])
   const Recognition=(window as SpeechWindow).SpeechRecognition||(window as SpeechWindow).webkitSpeechRecognition
@@ -88,8 +93,10 @@ export function CareSearch({home=false}:{home?:boolean}){
       <h3>O que dizem as matérias da MaterPlace</h3>
       {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><blockquote>{editorial.text}</blockquote><Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:<p>Não encontrei nas matérias consultadas um trecho relacionado com depoimento profissional identificado.</p>}
     </section>}
-    {matches.length>0&&<h3>{alternatives?'Alternativas locais em outras modalidades':'Profissionais Premium sugeridas'}</h3>}
-    {matches.map(({candidate,service,evidence})=><article key={candidate.id} className="card">
+    {weaningSearch&&matches.length>0&&!matches.some(match=>match.explicitWeaning)&&<p>Não encontramos um serviço específico de desmame nesta busca.</p>}
+    {groups.filter(group=>group.entries.length>0).map(group=><section key={group.label} className="care-result-group" aria-label={group.label}>
+    <h3>{group.label}</h3>
+    {group.entries.map(({candidate,service,evidence})=><article key={candidate.id} className={group.featured?'card care-result-featured':'card'}>
       <div className="care-profile-header">
         <span className="care-profile-avatar" aria-hidden="true">
           {candidate.full_name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('')}
@@ -97,7 +104,7 @@ export function CareSearch({home=false}:{home?:boolean}){
         </span>
         <div><span className="premium-profile-badge"><Crown size={15} aria-hidden="true"/> Perfil Premium</span><h3>{candidate.full_name}</h3></div>
       </div>
-      {(service.name||service.description)&&<p>Serviço compatível: {service.name||service.description}</p>}
+      {(service.name||service.description)&&<p>{weaningSearch&&!group.featured?'Serviço relacionado':'Serviço compatível'}: {service.name||service.description}</p>}
       <p><strong>Por que sugerimos este perfil?</strong></p>
       <ul>{evidence.map(item=><li key={item.topic}>{item.topic} · {item.source==='especialidade cadastrada'?item.source:item.source+' do serviço'}: “{item.excerpt}”</li>)}</ul>
       {(service.modes||[]).length>0&&<p>{service.modes!.map(mode=>modeNames[mode]||mode).join(' · ')}</p>}
@@ -107,6 +114,7 @@ export function CareSearch({home=false}:{home?:boolean}){
         {contacts[candidate.id]?.whatsapp&&<a className="btn btn-primary" href={contacts[candidate.id].whatsapp||undefined} target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a>}
       </div>
     </article>)}
+    </section>)}
     {summary&&!busy&&<div className="care-search-followup">
       <a className="care-search-help" href="#buscar-profissionais">Se preferir, busque diretamente por profissional e cidade.</a>
       <p className="muted care-search-note">A busca não substitui avaliação profissional nem atendimento de emergência.</p>
