@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fallbackArticles} from '../api/_lib/public-content-fallback.mjs'
+import {careEditorialClarification} from '../src/lib/careSearch.ts'
 import {interpretCareSearch,rankCareCandidates,rankLocalCareAlternatives,summarizeCareSearch,relatedCareArticles,editorialCareExcerpt,resolveCareTurn} from '../src/lib/careSearch.ts'
 
 for(const [initial,reply,city,mode,topic,ask] of [
@@ -77,6 +78,15 @@ test('busca de nutricionista infantil em São Paulo usa especialidade e serviço
   const profile={id:'1',full_name:'Teste',public_slug:null,bio:null,specialties:['Nutricionista Infantil'],services:[{name:'Consulta nutricional',description:null,modes:['presencial']}]}
   assert.equal(rankCareCandidates([profile],query)[0]?.evidence[0].source,'especialidade cadastrada')
   assert.deepEqual(rankCareCandidates([{...profile,specialties:['Doula']}],query),[])
+})
+
+test('Maia separa calendário de vacinas específicas e pede contexto quando necessário',()=>{
+  const catalog=fallbackArticles()
+  assert.match(relatedCareArticles(catalog,'Quais vacinas meu bebê precisa?')[0].article.title,/calendário vacinal/i)
+  assert.match(relatedCareArticles(catalog,'Vacina BCG')[0].article.title,/BCG/i)
+  assert.match(careEditorialClarification('Sono infantil'),/idade/)
+  assert.match(careEditorialClarification('essa matéria não tem nada a ver'),/Obrigada/)
+  assert.equal(relatedCareArticles([{title:'Alimentação infantil',excerpt:'A criança acorda',category:'Alimentação',status:'published',isDemo:false}],'Meu bebê acorda à noite')[0].score,0)
 })
 
 test('Maia cruza novas dúvidas com matérias do portal em cidades diferentes',()=>{

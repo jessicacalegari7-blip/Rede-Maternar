@@ -9,6 +9,18 @@ const editorialThemes=[
   /\b(?:sono|son[eo]ca[s]?|dorm\w*|acorda\w*|despert\w*)\b/,
 ]
 const editorialNoise=new Set(['quai','qual','sobre','quando','onde','saber','duvida','criar','hoje','agora','pode','podem','bebe','filho','crianca','ano','mes'])
+const vaccineNames=/\b(?:bcg|febre amarela|sarampo|catapora|varicela|gripe|influenza|meningococ\w*|pneumococ\w*|rotavirus|hepatite(?: [ab])?|poliomielite|hpv|covid|dengue|tetano|coqueluche|triplice viral|pentavalente|hexavalente|v sr|vsr)\b/g
+const vaccineNamesIn=(value:string):string[]=>value.match(vaccineNames)||[]
+const calendarTitle=/calendario vacinal|calendario (?:nacional |infantil )?de vacinas|vacinas em dia|vacina particular ou sus/
+export function careEditorialClarification(message:string){
+  const normalized=normalize(message)
+  if(/nada (?:a )?(?:ver|haver)|nao (?:tem a ver|era isso|ajudou|foi isso|respondeu|e sobre isso)|materia (?:errada|sem contexto)/.test(normalized))
+    return 'Obrigada por me avisar. O que você queria entender melhor? Se puder, me conte um pouco mais para eu não sugerir outra leitura fora do assunto.'
+  const keywords=editorialTerms(message).filter(word=>word!=='infantil')
+  if(keywords.length===1&&keywords[0]==='sono')
+    return 'Posso ajudar. Qual é a idade da criança e o que mais preocupa: dificuldade para pegar no sono, acordar à noite ou a rotina de sonecas?'
+  return null
+}
 const editorialTerms=(query:string)=>{
   const {keywords,topics}=interpretCareSearch(query)
   return [...new Set([...keywords,...topics.flatMap(topic=>terms(topic.label))])].filter(word=>!editorialNoise.has(word)&&word!=='quais')
@@ -27,12 +39,22 @@ export function relatedCareArticles<T extends {title:string;category:string;exce
   const keywords=editorialTerms(query)
   const subject=keywords.join(' ')
   const themes=editorialThemes.filter(theme=>theme.test(subject))
+  const vaccineSearch=editorialThemes[0].test(subject)||vaccineNamesIn(subject).length>0
+  const requestedVaccines=vaccineNamesIn(subject)
+  const sleepSearch=editorialThemes[3].test(subject)
   return articles.filter(article=>article.status==='published'&&!article.isDemo)
     .map(article=>{
       const title=overlaps(keywords,terms(article.title)).length
       const excerpt=overlaps(keywords,terms(article.excerpt)).length
-      const heading=normalize(article.title+' '+article.category)
+      const headline=normalize(article.title)
+      const heading=headline+' '+normalize(article.category)
       const thematic=themes.filter(theme=>theme.test(heading)).length
+      if(vaccineSearch){
+        const named=vaccineNamesIn(headline)
+        if(requestedVaccines.length)return {article,score:named.some(name=>requestedVaccines.includes(name))?30+5*title+2*excerpt:0}
+        return {article,score:calendarTitle.test(headline)&&!named.length?30+(/calendario/.test(headline)?25:0)+5*title+2*excerpt:0}
+      }
+      if(sleepSearch&&!editorialThemes[3].test(headline))return {article,score:0}
       return {article,score:(!themes.length||thematic)&&(title||excerpt||thematic)?5*title+2*excerpt+8*thematic+overlaps(keywords,terms(article.category)).length:0}
     })
     .sort((a,b)=>b.score-a.score).slice(0,3)

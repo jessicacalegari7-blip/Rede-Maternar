@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Crown, LoaderCircle, Mic, Send } from 'lucide-react'
 import './CareSearch.css'
-import { resolveCareTurn, interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt } from '../lib/careSearch'
+import { resolveCareTurn, interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt, careEditorialClarification } from '../lib/careSearch'
 import { cachedPortalArticles, getPortalArticle, listCareEditorialCatalog } from '../lib/news'
 import { listCareProfileContacts, searchPremiumCareCity } from '../lib/operations'
 
@@ -17,7 +17,8 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [input,setInput]=useState('')
   const [submitted,setSubmitted]=useState('')
   const [lastMessage,setLastMessage]=useState('')
-  const [history,setHistory]=useState<{message:string;reply:string}[]>([])
+  const [history,setHistory]=useState<{message:string;reply:string;article?:{title:string;slug:string;summary:string;expert:string|null}}[]>([])
+  const [sleepClarification,setSleepClarification]=useState(false)
   const [articles,setArticles]=useState(cachedPortalArticles)
   const editorialStarted=useRef(false)
   const [editorial,setEditorial]=useState<{title:string;slug:string;summary:string;expert:string|null}|null>(null)
@@ -83,9 +84,9 @@ export function CareSearch({home=false}:{home?:boolean}){
       <Heading id="care-search-title">Oi, eu sou a <span className="care-title-name">Maia</span>, Assistente Virtual da Materplace. Em que posso te orientar <span className="care-title-today">hoje</span>?</Heading>
     </div>
     <div className={lastMessage?'care-conversation':undefined} aria-label="Conversa com o Assistente MaterPlace">
-    {history.map(({message,reply},index)=><div className="care-dialogue-turn" key={index}>
+    {history.map(({message,reply,article},index)=><div className="care-dialogue-turn" key={index}>
       <div className="care-user-message"><strong>Você</strong><p>{message}</p></div>
-      <div className="care-assistant-message"><strong>Maia</strong><p>{reply}</p></div>
+      <div className="care-assistant-message"><strong>Maia</strong>{reply&&<p>{reply}</p>}{article&&<><p>{article.summary}</p>{article.expert&&<blockquote>{article.expert}</blockquote>}<Link to={`/noticias/${article.slug}`}>Ler matéria: {article.title}</Link></>}</div>
     </div>)}
     {lastMessage&&<div className="care-user-message"><strong>Você</strong><p>{lastMessage}</p></div>}
     <div role="status" className={lastMessage?'care-assistant-message':undefined}>
@@ -96,7 +97,7 @@ export function CareSearch({home=false}:{home?:boolean}){
     </div>
     {submitted&&<section className="care-search-reading" aria-label="O que dizem as matérias da MaterPlace" aria-busy={readingBusy}>
       <h3>O que dizem as matérias da MaterPlace</h3>
-      {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><p>{editorial.summary}</p>{editorial.expert&&<blockquote>{editorial.expert}</blockquote>}<Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:<p>Não encontrei uma matéria publicada diretamente relacionada à sua pergunta.</p>}
+      {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><p>{editorial.summary}</p>{editorial.expert&&<blockquote>{editorial.expert}</blockquote>}<Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:<p>Não encontrei uma matéria diretamente relacionada à sua dúvida. Se precisar de orientação individual, procure um profissional de saúde da área.</p>}
     </section>}
     {awaitingCity&&!readingBusy&&notice&&<div className="care-assistant-message" role="status"><p>{notice}</p></div>}
     {weaningSearch&&matches.length>0&&!matches.some(match=>match.explicitWeaning)&&<p>Não encontramos um serviço específico de desmame nesta busca.</p>}
@@ -146,10 +147,19 @@ export function CareSearch({home=false}:{home?:boolean}){
   async function sendMessage(raw:string){
       if(busy||listening||!raw.trim())return
       const message=raw.trim()
-      if(lastMessage)setHistory(previous=>[...previous,{message:lastMessage,reply:[summary,notice].filter(Boolean).join(' ')}].slice(-6))
+      if(lastMessage)setHistory(previous=>[...previous,{message:lastMessage,reply:[summary,notice].filter(Boolean).join(' '),article:editorial??undefined}])
       setLastMessage(message)
-      const {query,askCity,refined}=resolveCareTurn(message,context,awaitingCity)
-      if(!refined)setSubmitted(message)
+      const clarification=careEditorialClarification(message)
+      if(clarification){
+        setSleepClarification(/^sono(?: infantil)?[.!?]?$/i.test(message)||context?.keywords.includes('sono')===true)
+        setSubmitted('');setEditorial(null);setMatches([]);setAlternatives(false);setSummary('');setInput('')
+        setAwaitingCity(false);setNotice(clarification)
+        return
+      }
+      const detail=sleepClarification&&/\b(?:acorda\w*|dorm\w*|soneca\w*|noite)\b/i.test(message)?`Sono infantil: ${message}`:message
+      setSleepClarification(false)
+      const {query,askCity,refined}=resolveCareTurn(detail,context,awaitingCity)
+      if(!refined)setSubmitted(detail)
       if(!editorialStarted.current){
         editorialStarted.current=true
         void listCareEditorialCatalog().then(setArticles).catch(()=>{editorialStarted.current=false})
