@@ -80,18 +80,20 @@ export function summarizeCareSearch(query:ReturnType<typeof interpretCareSearch>
 
 export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<typeof interpretCareSearch>){
   const wantsWeaning=query.keywords.some(word=>word.startsWith('desmam'))
+  const feedingOnly=!wantsWeaning&&query.topics.some(topic=>topic.label==='Amamentação')
   return candidates.flatMap(candidate=>{
     const qualifications=normalize([...(candidate.specialties||[]),candidate.bio||''].join(' '))
     const lactationSpecialty=query.topics.some(topic=>topic.label==='Amamentação')&&candidate.specialties?.find(name=>/amament|lacta/.test(normalize(name)))
     const matches=candidate.services.flatMap(service=>{
       if(query.modes.length&&!query.modes.some(mode=>service.modes?.includes(mode)))return []
+      if(feedingOnly&&/\bdesmam/.test(normalize(service.name||'')))return []
       const evidence=query.topics.flatMap(topic=>{
         const title=service.name?.trim()||''
         if(topic.affinity.test(normalize(title))&&!/\b(?:nao|sem|exceto)\b/.test(normalize(title)))
           return [{topic:topic.label,source:'nome',excerpt:title,score:4+Number(topic.affinity.test(qualifications))}]
         const excerpt=service.description?.split(/[.!?;\n]+/).map(line=>line.trim()).find(line=>{
           const text=normalize(line)
-          return !/\b(?:nao|sem|exceto|encaminh\w*)\b/.test(text)&&topic.offer.test(text)
+          return !/\b(?:nao|sem|exceto|encaminh\w*)\b/.test(text)&&topic.offer.test(text)&&!(feedingOnly&&topic.label==='Amamentação'&&/\bdesmam/.test(text)&&!/\b(?:amamentacao|lactacao)\b/.test(text))
         })
         if(excerpt)return [{topic:topic.label,source:'descrição',excerpt,score:2+Number(topic.affinity.test(qualifications))}]
         const specialty=topic.label==='Nutrição infantil'&&candidate.specialties?.find(name=>topic.affinity.test(normalize(name)))
@@ -124,5 +126,6 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
 }
 
 export function rankLocalCareAlternatives(candidates:CareCandidate[],query:ReturnType<typeof interpretCareSearch>){
-  return query.city&&query.modes.length?rankCareCandidates(candidates,{...query,modes:[]}):[]
+  const feedingOnline=query.modes.length===1&&query.modes[0]==='online'&&query.topics.some(topic=>topic.label==='Amamentação')&&!query.keywords.some(word=>word.startsWith('desmam'))
+  return query.city&&query.modes.length?rankCareCandidates(candidates,{...query,modes:feedingOnline?['presencial']:[]}):[]
 }

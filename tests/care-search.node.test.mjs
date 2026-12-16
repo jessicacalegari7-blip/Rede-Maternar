@@ -51,6 +51,18 @@ test('prioriza amamentação para dificuldade na mamada e desmame quando solicit
   }
 })
 
+test('mamada online não usa desmame e só oferece consultório local como alternativa',()=>{
+  const first=resolveCareTurn('Meu bebê não mama direito em São Paulo',null,false)
+  const {query}=resolveCareTurn('prefiro atendimento online',first.query,false)
+  const candidate={id:'1',full_name:'Consultora',public_slug:null,bio:null,specialties:['Consultora de Amamentação'],services:[
+    {name:'Consultoria de Desmame',description:null,modes:['online']},
+    {name:'Consultoria de Amamentação',description:null,modes:['presencial']},
+  ]}
+  assert.deepEqual(rankCareCandidates([candidate],query),[])
+  assert.equal(rankLocalCareAlternatives([candidate],query)[0]?.service.name,'Consultoria de Amamentação')
+  assert.deepEqual(rankLocalCareAlternatives([candidate],{...query,city:''}),[])
+})
+
 test('busca de nutricionista infantil em São Paulo usa especialidade e serviço, sem exigir UF',()=>{
   const query=interpretCareSearch('preciso de nutricionista infantil em São Paulo')
   assert.equal(query.city,'São Paulo')

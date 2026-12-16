@@ -51,7 +51,7 @@ export function CareSearch({home=false}:{home?:boolean}){
   const groups=weaningSearch?[
     {label:alternatives?'Consultoria de desmame em outras modalidades':'Consultoria de desmame',entries:matches.filter(match=>match.explicitWeaning),featured:true},
     {label:'Opções relacionadas à amamentação',entries:matches.filter(match=>!match.explicitWeaning),featured:false},
-  ]:[{label:alternatives?'Alternativas locais em outras modalidades':'Profissionais Premium sugeridas',entries:matches,featured:false}]
+  ]:[{label:alternatives?(context?.modes.length===1&&context.modes[0]==='online'&&context.topics.some(topic=>topic.label==='Amamentação')&&!weaningSearch?`Opções presenciais em ${context.city}`:'Alternativas locais em outras modalidades'):'Profissionais Premium sugeridas',entries:matches,featured:false}]
   const [contacts,setContacts]=useState<Record<string,{photo:string|null|undefined;whatsapp:string|null}>>({})
   useEffect(()=>{
     if(!matches.length)return
@@ -169,6 +169,7 @@ export function CareSearch({home=false}:{home?:boolean}){
         setMatches(results.length?results:localAlternatives)
         if(onlineOnly)setNotice(`Busca sem localização confirmada: mostramos apenas opções online relacionadas.${results.length?'':' Nenhum serviço online compatível foi encontrado.'} Para refinar, informe cidade e UF ou use a busca tradicional abaixo.`)
         else if(usedOnline)setNotice('Não encontramos opções compatíveis nessa cidade. Estas sugestões oferecem atendimento online.')
+        else if(!results.length&&effective.modes.length===1&&effective.modes[0]==='online'&&effective.topics.some(topic=>topic.label==='Amamentação')&&!effective.keywords.some(word=>word.startsWith('desmam')))setNotice(`Não encontramos consultoria de amamentação online compatível.${localAlternatives.length?' Veja abaixo as opções presenciais em '+city+'.':''}`)
         else if(localAlternatives.length)setNotice('Não encontramos atendimento compatível na modalidade solicitada. Veja, abaixo, opções na mesma cidade em outras modalidades.')
         else if(!results.length)setNotice('Nenhum serviço Premium compatível foi encontrado nessa cidade. Você pode tentar outra cidade ou retirar a preferência de modalidade.')
       }catch{setNotice('Não foi possível consultar o diretório agora. Tente novamente.')}
