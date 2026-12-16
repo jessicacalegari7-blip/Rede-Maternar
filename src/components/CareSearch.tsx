@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Crown, LoaderCircle, Mic, Send } from 'lucide-react'
 import './CareSearch.css'
 import { resolveCareTurn, interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt } from '../lib/careSearch'
-import { cachedPortalArticles, getPortalArticle, listPortalArticles } from '../lib/news'
+import { cachedPortalArticles, getPortalArticle, listCareEditorialCatalog } from '../lib/news'
 import { listCareProfileContacts, searchPremiumCareCity } from '../lib/operations'
 
 type Speech = {lang:string; start():void; abort():void; onend:()=>void; onerror:()=>void; onresult:(event:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void}
@@ -19,24 +19,29 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [lastMessage,setLastMessage]=useState('')
   const [history,setHistory]=useState<{message:string;reply:string}[]>([])
   const [articles,setArticles]=useState(cachedPortalArticles)
-  useEffect(()=>{let active=true;void listPortalArticles().then(data=>{if(active)setArticles(data)}).catch(()=>{});return()=>{active=false}},[])
-  const [editorial,setEditorial]=useState<{title:string;slug:string;text:string}|null>(null)
+  const editorialStarted=useRef(false)
+  const [editorial,setEditorial]=useState<{title:string;slug:string;summary:string;expert:string|null}|null>(null)
   const [readingBusy,setReadingBusy]=useState(false)
   useEffect(()=>{
     let active=true
     setEditorial(null)
-    const sources=relatedCareArticles(articles,submitted).filter(item=>item.score>0)
+    const sources=submitted?relatedCareArticles(articles,submitted).filter(item=>item.score>0):[]
     setReadingBusy(sources.length>0)
     void (async()=>{
-      for(const {article} of sources){
+      let selected:null|{title:string;slug:string;summary:string;expert:string|null}=null
+      for(const {article,score} of sources){
+        if(score<sources[0].score*.65)break
+        let expert:string|null=null
         try{
           const full=article.content?article:await getPortalArticle(article.slug)
           if(!active)return
-          const excerpt=editorialCareExcerpt(full,submitted)
-          if(excerpt){setEditorial({title:full.title,slug:full.slug,text:excerpt});break}
-        }catch{if(!active)return}
+          expert=editorialCareExcerpt(full,submitted)
+        }catch{}
+        const item={title:article.title,slug:article.slug,summary:article.excerpt.trim()||`A matéria aborda: ${article.title}.`,expert}
+        if(!selected||expert)selected=item
+        if(expert)break
       }
-      if(active)setReadingBusy(false)
+      if(active){setEditorial(selected);setReadingBusy(false)}
     })()
     return()=>{active=false}
   },[articles,submitted])
@@ -75,24 +80,25 @@ export function CareSearch({home=false}:{home?:boolean}){
   }
   return <section className="card care-search" aria-labelledby="care-search-title">
     <div className="care-search-brand">
-      <Heading id="care-search-title">Em que a <span className="care-title-name">MaterPlace</span> pode te orientar <span className="care-title-today">hoje</span>?</Heading>
+      <Heading id="care-search-title">Oi, eu sou a <span className="care-title-name">Maia</span>, Assistente Virtual da Materplace. Em que posso te orientar <span className="care-title-today">hoje</span>?</Heading>
     </div>
     <div className={lastMessage?'care-conversation':undefined} aria-label="Conversa com o Assistente MaterPlace">
     {history.map(({message,reply},index)=><div className="care-dialogue-turn" key={index}>
       <div className="care-user-message"><strong>Você</strong><p>{message}</p></div>
-      <div className="care-assistant-message"><strong>Assistente MaterPlace</strong><p>{reply}</p></div>
+      <div className="care-assistant-message"><strong>Maia</strong><p>{reply}</p></div>
     </div>)}
     {lastMessage&&<div className="care-user-message"><strong>Você</strong><p>{lastMessage}</p></div>}
     <div role="status" className={lastMessage?'care-assistant-message':undefined}>
-      {lastMessage&&<strong>Assistente MaterPlace</strong>}
+      {lastMessage&&<strong>Maia</strong>}
       {busy&&<p className="care-search-loading"><LoaderCircle size={17} aria-hidden="true"/> Buscando profissionais Premium…</p>}
       {summary&&<p>{summary}</p>}
-      {notice&&<p>{notice}</p>}
+      {notice&&!awaitingCity&&<p>{notice}</p>}
     </div>
-    {summary&&<section className="care-search-reading" aria-label="O que dizem as matérias da MaterPlace" aria-busy={readingBusy}>
+    {submitted&&<section className="care-search-reading" aria-label="O que dizem as matérias da MaterPlace" aria-busy={readingBusy}>
       <h3>O que dizem as matérias da MaterPlace</h3>
-      {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><blockquote>{editorial.text}</blockquote><Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:<p>Não encontrei nas matérias consultadas um trecho relacionado com depoimento profissional identificado.</p>}
+      {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><p>{editorial.summary}</p>{editorial.expert&&<blockquote>{editorial.expert}</blockquote>}<Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:<p>Não encontrei uma matéria publicada diretamente relacionada à sua pergunta.</p>}
     </section>}
+    {awaitingCity&&!readingBusy&&notice&&<div className="care-assistant-message" role="status"><p>{notice}</p></div>}
     {weaningSearch&&matches.length>0&&!matches.some(match=>match.explicitWeaning)&&<p>Não encontramos um serviço específico de desmame nesta busca.</p>}
     {groups.filter(group=>group.entries.length>0).map(group=><section key={group.label} className="care-result-group" aria-label={group.label}>
     <h3>{group.label}</h3>
@@ -115,7 +121,7 @@ export function CareSearch({home=false}:{home?:boolean}){
       </div>
     </article>)}
     </section>)}
-    {summary&&!busy&&<div className="care-search-followup">
+    {(summary||editorial)&&!busy&&<div className="care-search-followup">
       <a className="care-search-help" href="#buscar-profissionais">Se preferir, busque diretamente por profissional e cidade.</a>
       <p className="muted care-search-note">A busca não substitui avaliação profissional nem atendimento de emergência.</p>
     </div>}
@@ -144,11 +150,15 @@ export function CareSearch({home=false}:{home?:boolean}){
       setLastMessage(message)
       const {query,askCity,refined}=resolveCareTurn(message,context,awaitingCity)
       if(!refined)setSubmitted(message)
+      if(!editorialStarted.current){
+        editorialStarted.current=true
+        void listCareEditorialCatalog().then(setArticles).catch(()=>{editorialStarted.current=false})
+      }
       setMatches([]);setAlternatives(false);setSummary('');setInput('')
       if(!query.topics.length&&!query.keywords.length){setNotice('Conte um pouco sobre o atendimento que você procura.');return}
       setContext(query);setAwaitingCity(askCity)
       if(askCity){
-        setNotice(`${query.topics.some(topic=>topic.label==='Amamentação')?'Entendi que você procura ajuda com a mamada. ':''}Em qual cidade você quer atendimento? Se preferir, posso buscar opções online.`)
+        setNotice(query.topics.some(topic=>topic.label==='Gestação')?'Para sugerir profissionais, me diga sua cidade ou escolha atendimento online.':`${query.topics.some(topic=>topic.label==='Amamentação')?'Entendi que você procura ajuda com a mamada. ':''}Em qual cidade você quer atendimento? Se preferir, posso buscar opções online.`)
         return
       }
       const {city,uf}=query

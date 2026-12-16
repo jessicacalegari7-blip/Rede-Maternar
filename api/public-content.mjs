@@ -27,7 +27,9 @@ export default async function handler(request,response) {
     const resource=String(request.query?.resource||'')
     if(resource==='articles'){
       const limit=Math.min(Math.max(Number(request.query?.limit)||100,1),100)
-      const {data,error}=await db.from('news_articles').select(ARTICLE_LIST_FIELDS).eq('status','published').eq('is_demo',false).order('published_at',{ascending:false}).limit(limit)
+      const offset=Math.max(0,Math.trunc(Number(request.query?.offset)||0))
+      if(!Number.isSafeInteger(offset))return response.status(400).json({error:'Página inválida.'})
+      const {data,error}=await db.from('news_articles').select(ARTICLE_LIST_FIELDS).eq('status','published').eq('is_demo',false).order('published_at',{ascending:false}).order('id').range(offset,offset+limit-1)
       if(error)throw error
       return send(response,200,{data:(data||[]).map(row=>mapImages(row,640))},'public, max-age=300, s-maxage=300, stale-while-revalidate=86400, stale-if-error=604800')
     }
@@ -66,7 +68,8 @@ export default async function handler(request,response) {
     const resource=String(request.query?.resource||'')
     if(resource==='articles'){
       const limit=Math.min(Math.max(Number(request.query?.limit)||100,1),100)
-      return sendFallback(response,{data:fallbackArticles().slice(0,limit).map(row=>mapImages(row,640))})
+      const offset=Math.max(0,Math.trunc(Number(request.query?.offset)||0))
+      return sendFallback(response,{data:fallbackArticles().slice(offset,offset+limit).map(row=>mapImages(row,640))})
     }
     if(resource==='article'){
       const slug=String(request.query?.slug||'').replace(/[^a-z0-9-]/gi,'')

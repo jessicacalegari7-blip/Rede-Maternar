@@ -6,8 +6,9 @@ const editorialTerms=(query:string)=>[...interpretCareSearch(query).keywords,...
 export function editorialCareExcerpt(article:{status:string;isDemo:boolean;content:string},query:string){
   if(article.status!=='published'||article.isDemo)return null
   const keywords=editorialTerms(query)
-  const attribution=/(?:pediatr[ao]|fonoaudi[oó]log[ao]|nutricionista|fisioterapeuta|enfermeir[ao]|psic[oó]log[ao]|consultor[ao] de amamenta[çc][ãa]o)(?:\s+(?:infantil|pedi[aá]tric[ao]|p[eé]lvic[ao]|obst[eé]tric[ao]|perinatal))?\s+(?:Dr[a.]?\.?\s+)?\p{Lu}[\p{L}'-]+\s+\p{Lu}[\p{L}'-]+/u
-  return article.content.split(/\r?\n\s*\r?\n/).map(p=>p.replace(/\*\*/g,'').trim()).filter(p=>p.length<=650&&!/^\s*(?:#|!|\[|-|>)/.test(p))
+  const attribution=/(?:obstetra|ginecologista|pediatr[ao]|fonoaudi[oó]log[ao]|nutricionista|fisioterapeuta|enfermeir[ao]|psic[oó]log[ao]|consultor[ao] de amamenta[çc][ãa]o)(?:\s+(?:infantil|pedi[aá]tric[ao]|p[eé]lvic[ao]|obst[eé]tric[ao]|perinatal))?\s+(?:Dra?\.?\s+)?\p{Lu}[\p{L}'-]+\s+\p{Lu}[\p{L}'-]+/u
+  const paragraphs=article.content.split(/\r?\n\s*\r?\n/).map(p=>p.replace(/\*\*/g,'').trim())
+  return paragraphs.map((p,index)=>attribution.test(p)&&/^“/.test(paragraphs[index+1]||'')&&p.length+paragraphs[index+1].length<650?`${p} ${paragraphs[index+1]}`:p).filter(p=>p.length<=650&&!/^\s*(?:#|!|\[|-|>)/.test(p))
     .filter(p=>attribution.test(p)&&/\b(?:explica|afirma|destaca|ressalta|esclarece|observa|segundo|diz)\b/i.test(p))
     .map(p=>({text:p,score:overlaps(keywords,terms(p)).length}))
     .filter(p=>p.score>0).sort((a,b)=>b.score-a.score)[0]?.text??null
@@ -15,10 +16,17 @@ export function editorialCareExcerpt(article:{status:string;isDemo:boolean;conte
 export function relatedCareArticles<T extends {title:string;category:string;excerpt:string;status:string;isDemo:boolean}>(articles:T[],query:string){
   const keywords=editorialTerms(query)
   return articles.filter(article=>article.status==='published'&&!article.isDemo)
-    .map(article=>({article,score:3*overlaps(keywords,terms(article.title)).length+2*overlaps(keywords,terms(article.category)).length+overlaps(keywords,terms(article.excerpt)).length}))
+    .map(article=>{
+      const title=overlaps(keywords,terms(article.title)).length
+      const excerpt=overlaps(keywords,terms(article.excerpt)).length
+      return {article,score:title||excerpt?5*title+2*excerpt+overlaps(keywords,terms(article.category)).length:0}
+    })
     .sort((a,b)=>b.score-a.score).slice(0,3)
 }
 const topics=[
+  {label:'Gestação',direct:/\b(?:gravidez|gravid[ao]s?|gestacao|gestantes?|pre[- ]natal|obstetra|obstetricia|atraso menstrual)\b/,
+    affinity:/\b(?:pre[- ]natal|obstetra|obstetric[ao]|obstetricia|gestacao|gestantes?|gestacional|gravidez)\b/,
+    offer:/\b(?:consulta|avaliacao|acompanhamento|orientacao|atendimento|apoio)\b.{0,45}\b(?:pre[- ]natal|gestacao|gestantes?|gravidez)\b/},
   {label:'Nutrição infantil',direct:/\b(?:nutricion(?:ista[s]?|al|ais)|nutricao)\s+(?:materno[- ]?)?infanti(?:l|s)\b/,
     affinity:/\b(?:nutricion(?:ista[s]?|al|ais)|nutricao)\s+(?:materno[- ]?)?infanti(?:l|s)\b/,
     offer:/\b(?:consulta|avaliacao|acompanhamento|orientacao)\s+(?:nutricional|de nutricao)\s+(?:infantil|para (?:bebes|criancas))\b/},
@@ -124,6 +132,8 @@ export function rankCareCandidates(candidates:CareCandidate[],query:ReturnType<t
       const {service,score,evidence}=matches[0]
       return [{candidate,service,score,evidence,explicitWeaning:wantsWeaning&&evidence.some(item=>/\bdesmam/.test(normalize(item.excerpt)))}]
     }
+    const pregnancySpecialty=query.topics.some(topic=>topic.label==='Gestação')&&candidate.specialties?.find(name=>topics[0].affinity.test(normalize(name)))
+    if(pregnancySpecialty&&query.city&&!query.modes.length)return [{candidate,service:{name:null,description:null,modes:[]},score:1,explicitWeaning:false,evidence:[{topic:'Gestação',source:'especialidade cadastrada',excerpt:pregnancySpecialty,score:1}]}]
     if(lactationSpecialty&&!candidate.services.length&&query.city&&!query.modes.length)return [{candidate,service:{name:null,description:null,modes:[]},score:6,explicitWeaning:false,evidence:[{topic:'Amamentação',source:'especialidade cadastrada',excerpt:lactationSpecialty,score:6}]}]
     return []
   }).sort((a,b)=>Number(b.explicitWeaning)-Number(a.explicitWeaning)||b.score-a.score)

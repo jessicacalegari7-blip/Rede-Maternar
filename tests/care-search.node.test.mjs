@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {fallbackArticles} from '../api/_lib/public-content-fallback.mjs'
 import {interpretCareSearch,rankCareCandidates,rankLocalCareAlternatives,summarizeCareSearch,relatedCareArticles,editorialCareExcerpt,resolveCareTurn} from '../src/lib/careSearch.ts'
 
 for(const [initial,reply,city,mode,topic,ask] of [
@@ -76,6 +77,21 @@ test('busca de nutricionista infantil em São Paulo usa especialidade e serviço
   const profile={id:'1',full_name:'Teste',public_slug:null,bio:null,specialties:['Nutricionista Infantil'],services:[{name:'Consulta nutricional',description:null,modes:['presencial']}]}
   assert.equal(rankCareCandidates([profile],query)[0]?.evidence[0].source,'especialidade cadastrada')
   assert.deepEqual(rankCareCandidates([{...profile,specialties:['Doula']}],query),[])
+})
+
+test('Maia encontra a matéria sobre primeiros sintomas e reconhece o obstetra citado',()=>{
+  const question='Quais são os primeiros sintomas da gravidez?'
+  const results=relatedCareArticles(fallbackArticles(),question)
+  assert.match(results[0].article.slug,/^primeiros-sintomas-de-gravidez/)
+  const result=results.find(({article})=>article.slug==='primeiros-sintomas-de-gravidez-o-que-muda-no-corpo')
+  assert.ok(result)
+  assert.match(editorialCareExcerpt({...result.article,isDemo:false},question),/Victor Campello/)
+  const {query}=resolveCareTurn(question,null,false)
+  const local=resolveCareTurn('Em São Paulo',query,true).query
+  const candidate={id:'1',full_name:'Teste',public_slug:null,bio:null,specialties:['Ginecologista e Obstetra'],services:[]}
+  assert.equal(rankCareCandidates([candidate],local)[0]?.candidate.id,'1')
+  assert.deepEqual(rankCareCandidates([candidate],{...local,modes:['online']}),[])
+  assert.deepEqual(rankCareCandidates([{...candidate,specialties:['Consultora de Amamentação']}],local),[])
 })
 
 test('resposta editorial preserva atribuição e exige fonte publicada e relevante',()=>{
