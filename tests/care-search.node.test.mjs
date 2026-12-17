@@ -3,6 +3,16 @@ import assert from 'node:assert/strict'
 import {fallbackArticles} from '../api/_lib/public-content-fallback.mjs'
 import {careEditorialClarification,resolveCareEditorialFollowup} from '../src/lib/careSearch.ts'
 
+test('Maia normaliza linguagem informal e preserva a intenção após correção',()=>{
+  for(const phrase of ['Meu bebe n pega o peito','Meu bebe ta com difisuldade pra mama','Meu peito está rachado']){
+    assert.ok(interpretCareSearch(phrase).topics.some(topic=>topic.label==='Amamentação'),phrase)
+  }
+  assert.ok(interpretCareSearch('Minha barriga ficou aberta depois da gravidez').keywords.includes('diastase'))
+  const correction=interpretCareSearch('Não é dificuldade para falar, é para comer.')
+  assert.ok(correction.keywords.includes('alimentacao'))
+  assert.ok(!correction.keywords.includes('falar'))
+})
+
 test('Maia indica a matéria da gripe que usa “a partir de quantos meses”',()=>{
   const question=resolveCareEditorialFollowup('quando meu bebê deve tomar?','e a vacina da gripe?')
   const [result]=relatedCareArticles(fallbackArticles(),question)

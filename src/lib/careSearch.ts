@@ -1,4 +1,15 @@
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+const careSpelling:Record<string,string>={amamentasao:'amamentacao',mastitti:'mastite',difisuldade:'dificuldade',gaguejano:'gaguejando',distase:'diastase',frreio:'freio',fisio:'fisioterapia',ta:'esta',pra:'para'}
+export function normalizeCareNeed(value:string){
+  return normalize(value)
+    .replace(/\b[a-z]+\b/g,word=>careSpelling[word]??word)
+    .replace(/\bn\s+(?=pega|mama|fala|dorme|aceita)/g,'nao ')
+    .replace(/\b(?:bebe|crianca)\s+(?:esta\s+)?com dificuldade para mama\b/g,'bebe com dificuldade para amamentacao')
+    .replace(/\bnao (?:e|tem) (?:dificuldade )?(?:para|de|em) (?:falar|fala|comer|dormir)\b\s*[,;]?\s*(?:mas\s+)?(?:(?:ele|ela) tem dificuldade para |e para )/g,'dificuldade para ')
+    .replace(/\b(?:dificuldade para comer|so aceita comida batida)\b/g,'dificuldade de alimentacao infantil')
+    .replace(/\bbarriga ficou aberta\b/g,'diastase abdominal pos parto')
+    .replace(/\bpeito (?:esta )?(?:rachado|machucado)\b/g,'fissuras na amamentacao')
+}
 const ignored=new Set('preciso quero gostaria ajuda atendimento consulta profissional profissionais para pela pelo com sem minha meu meus sua seu uma umas uns dos das aos nas nos que tem tenho esta estou quem como perto cidade presencial consultorio online videochamada domicilio domiciliar casa'.split(' '))
 const terms=(value:string)=>[...new Set((normalize(value).match(/[a-z]{3,}/g)||[]).filter(word=>!ignored.has(word)).map(word=>word.replace(/s$/,'')))]
 const overlaps=(left:string[],right:string[])=>left.filter(word=>right.some(other=>other===word||(word.length>=6&&other.length>=6&&other.slice(0,-1)===word.slice(0,-1))))
@@ -100,7 +111,7 @@ export function interpretCareSearch(input:string){
   const marker=markers.at(-1)
   const locationTail=marker&&input.slice(marker.index!+marker[0].length)
   const locality=locationTail&&!/^(?:casa|domicilio|consultorio|amamentacao|nutricao)\s*[.!?]?$/i.test(normalize(locationTail))?locationTail.match(/^([\p{L}][\p{L} .'-]{1,74}?)(?:\s*[,/-]\s*([A-Za-z]{2}))?\s*[.!?]?$/iu):null
-  const need=normalize(locality?input.slice(0,marker!.index):input)
+  const need=normalizeCareNeed(locality?input.slice(0,marker!.index):input)
   return {city:locality?.[1].trim()||'',uf:locality?.[2]?.toUpperCase()||'',topics:topics.filter(topic=>topic.direct.test(need)),keywords:terms(need),modes:modes.filter(mode=>mode.pattern.test(need)).map(mode=>mode.id)}
 }
 

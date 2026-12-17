@@ -23,13 +23,16 @@ export function CareSearch({home=false}:{home?:boolean}){
   const editorialStarted=useRef(false)
   const [editorial,setEditorial]=useState<{title:string;slug:string;summary:string;expert:string|null}|null>(null)
   const [readingBusy,setReadingBusy]=useState(false)
+  const [readingError,setReadingError]=useState(false)
   useEffect(()=>{
     let active=true
     setEditorial(null)
+    setReadingError(false)
     const sources=submitted?relatedCareArticles(articles,submitted).filter(item=>item.score>0):[]
     setReadingBusy(sources.length>0)
     void (async()=>{
       let selected:null|{title:string;slug:string;summary:string;expert:string|null}=null
+      let failed=false
       for(const {article,score} of sources){
         if(score<sources[0].score*.65)break
         let expert:string|null=null
@@ -37,12 +40,12 @@ export function CareSearch({home=false}:{home?:boolean}){
           const full=article.content?article:await getPortalArticle(article.slug)
           if(!active)return
           expert=editorialCareExcerpt(full,submitted)
-        }catch{}
+        }catch{failed=true;continue}
         const item={title:article.title,slug:article.slug,summary:article.excerpt.trim()||`A matéria aborda: ${article.title}.`,expert}
         if(!selected||expert)selected=item
         if(expert)break
       }
-      if(active){setEditorial(selected);setReadingBusy(false)}
+      if(active){setEditorial(selected);setReadingError(failed&&!selected);setReadingBusy(false)}
     })()
     return()=>{active=false}
   },[articles,submitted])
@@ -91,13 +94,14 @@ export function CareSearch({home=false}:{home?:boolean}){
     {lastMessage&&<div className="care-user-message"><strong>Você</strong><p>{lastMessage}</p></div>}
     <div role="status" className={lastMessage?'care-assistant-message':undefined}>
       {lastMessage&&<strong>Maia</strong>}
+      {lastMessage&&<button type="button" className="btn btn-secondary btn-small" onClick={resetConversation}>Nova conversa</button>}
       {busy&&<p className="care-search-loading"><LoaderCircle size={17} aria-hidden="true"/> Buscando profissionais Premium…</p>}
       {summary&&<p>{summary}</p>}
       {notice&&!awaitingCity&&<p>{notice}</p>}
     </div>
     {submitted&&<section className="care-search-reading" aria-label="O que dizem as matérias da MaterPlace" aria-busy={readingBusy}>
       <h3>O que dizem as matérias da MaterPlace</h3>
-      {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><p>{editorial.summary}</p>{editorial.expert&&<blockquote>{editorial.expert}</blockquote>}<Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:<p>Não encontrei uma matéria diretamente relacionada à sua dúvida. Se precisar de orientação individual, procure um profissional de saúde da área.</p>}
+      {readingBusy?<p>Consultando as matérias relacionadas…</p>:editorial?<><p>{editorial.summary}</p>{editorial.expert&&<blockquote>{editorial.expert}</blockquote>}<Link to={`/noticias/${editorial.slug}`}>Ler matéria: {editorial.title}</Link></>:readingError?<p>Não consegui verificar as matérias agora. Tente novamente em instantes.</p>:<p>Não encontrei uma matéria diretamente relacionada à sua dúvida. Se precisar de orientação individual, procure um profissional de saúde da área.</p>}
     </section>}
     {awaitingCity&&!readingBusy&&notice&&<div className="care-assistant-message" role="status"><p>{notice}</p></div>}
     {weaningSearch&&matches.length>0&&!matches.some(match=>match.explicitWeaning)&&<p>Não encontramos um serviço específico de desmame nesta busca.</p>}
@@ -143,6 +147,13 @@ export function CareSearch({home=false}:{home?:boolean}){
     </form>
     </div>
   </section>
+
+  function resetConversation(){
+    if(busy||listening)return
+    setContext(null);setHistory([]);setLastMessage('');setSubmitted('');setEditorial(null)
+    setInput('');setSummary('');setNotice('');setAwaitingCity(false);setSleepClarification(false)
+    setMatches([]);setAlternatives(false);setContacts({})
+  }
 
   async function sendMessage(raw:string){
       if(busy||listening||!raw.trim())return
