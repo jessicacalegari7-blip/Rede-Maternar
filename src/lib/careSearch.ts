@@ -53,7 +53,14 @@ export function editorialCareExcerpt(article:{status:string;isDemo:boolean;conte
     .map(p=>({text:p,score:overlaps(keywords,terms(p)).length}))
     .filter(p=>p.score>0).sort((a,b)=>b.score-a.score)[0]?.text??null
 }
-export function relatedCareArticles<T extends {title:string;category:string;excerpt:string;status:string;isDemo:boolean}>(articles:T[],query:string){
+export function careBodyMatch(content:string,query:string){
+  const keywords=editorialTerms(query)
+  return content.split(/\r?\n\s*\r?\n/).map(p=>p.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/[*_]/g,'').trim())
+    .filter(p=>p.length>=40&&p.length<=500&&!/^[#!>]/.test(p))
+    .map(text=>({text,score:overlaps(keywords,terms(normalizeCareNeed(text))).length}))
+    .filter(p=>p.score>=2).sort((a,b)=>b.score-a.score)[0]
+}
+export function relatedCareArticles<T extends {title:string;category:string;excerpt:string;status:string;isDemo:boolean;content?:string}>(articles:T[],query:string){
   const keywords=editorialTerms(query)
   const subject=keywords.join(' ')
   const themes=editorialThemes.filter(theme=>theme.test(subject))
@@ -64,6 +71,7 @@ export function relatedCareArticles<T extends {title:string;category:string;exce
     .map(article=>{
       const title=overlaps(keywords,terms(article.title)).length
       const excerpt=overlaps(keywords,terms(article.excerpt)).length
+      const body=article.content?careBodyMatch(article.content,query)?.score??0:0
       const headline=normalize(article.title)
       const heading=headline+' '+normalize(article.category)
       const thematic=themes.filter(theme=>theme.test(heading)).length
@@ -76,7 +84,7 @@ export function relatedCareArticles<T extends {title:string;category:string;exce
         return {article,score:calendarTitle.test(headline)&&!named.length?30+(/calendario/.test(headline)?25:0)+5*title+2*excerpt:0}
       }
       if(sleepSearch&&!editorialThemes[3].test(headline))return {article,score:0}
-      return {article,score:(!themes.length||thematic)&&(title||excerpt||thematic)?5*title+2*excerpt+8*thematic+overlaps(keywords,terms(article.category)).length:0}
+      return {article,score:(!themes.length||thematic||body>=3)&&(title||excerpt||thematic||body)?5*title+2*excerpt+Math.min(body,5)*2+8*thematic+overlaps(keywords,terms(article.category)).length:0}
     })
     .sort((a,b)=>b.score-a.score).slice(0,3)
 }

@@ -3,6 +3,12 @@ import assert from 'node:assert/strict'
 import {fallbackArticles} from '../api/_lib/public-content-fallback.mjs'
 import {careEditorialClarification,resolveCareEditorialFollowup} from '../src/lib/careSearch.ts'
 
+test('Maia encontra um assunto presente apenas no corpo da matéria',()=>{
+  const article={title:'Cuidados no puerpério',category:'Artigo',excerpt:'',content:'A diástase abdominal pode ser avaliada durante a recuperação após a gestação.',status:'published',isDemo:false}
+  assert.ok(relatedCareArticles([article],'diástase abdominal')[0].score>0)
+  assert.equal(relatedCareArticles([{...article,status:'draft'}],'diástase abdominal').length,0)
+})
+
 test('Maia normaliza linguagem informal e preserva a intenção após correção',()=>{
   for(const phrase of ['Meu bebe n pega o peito','Meu bebe ta com difisuldade pra mama','Meu peito está rachado']){
     assert.ok(interpretCareSearch(phrase).topics.some(topic=>topic.label==='Amamentação'),phrase)

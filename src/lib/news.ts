@@ -141,13 +141,21 @@ function mapRow(row: Record<string, unknown>): PortalArticle {
 export async function listCareEditorialCatalog(): Promise<PortalArticle[]> {
   const catalog=new Map<string,PortalArticle>()
   for(let offset=0;;offset+=100){
-    const response=await fetch(`/api/public-content?resource=articles&limit=100&offset=${offset}`,{signal:AbortSignal.timeout(8000)})
+    const response=await fetch(`/api/public-content?resource=care-articles&limit=100&offset=${offset}`,{signal:AbortSignal.timeout(8000)})
     if(!response.ok)throw new Error('Catálogo editorial indisponível.')
     const {data}=await response.json() as {data:Record<string,unknown>[]}
     const previous=catalog.size
     for(const row of data)catalog.set(String(row.id),mapRow(row))
     if(data.length<100||catalog.size===previous)return [...catalog.values()]
   }
+}
+
+export async function verifyCareArticle(slug:string):Promise<PortalArticle|null>{
+  const response=await fetch(`/api/public-content?resource=care-article&slug=${encodeURIComponent(slug)}`,{signal:AbortSignal.timeout(8000)})
+  if(response.status===404)return null
+  if(!response.ok)throw new Error('Matéria indisponível.')
+  const {data}=await response.json()
+  return data?mapRow(data):null
 }
 
 export async function listPortalArticles(limit = PORTAL_ARTICLE_LIST_LIMIT): Promise<PortalArticle[]> {

@@ -25,19 +25,20 @@ export default async function handler(request,response) {
   try {
     const db=adminClient()
     const resource=String(request.query?.resource||'')
-    if(resource==='articles'){
+    if(resource==='articles'||resource==='care-articles'){
       const limit=Math.min(Math.max(Number(request.query?.limit)||100,1),100)
       const offset=Math.max(0,Math.trunc(Number(request.query?.offset)||0))
       if(!Number.isSafeInteger(offset))return response.status(400).json({error:'Página inválida.'})
-      const {data,error}=await db.from('news_articles').select(ARTICLE_LIST_FIELDS).eq('status','published').eq('is_demo',false).order('published_at',{ascending:false}).order('id').range(offset,offset+limit-1)
+      const {data,error}=await db.from('news_articles').select(resource==='care-articles'?ARTICLE_DETAIL_FIELDS:ARTICLE_LIST_FIELDS).eq('status','published').eq('is_demo',false).order('published_at',{ascending:false}).order('id').range(offset,offset+limit-1)
       if(error)throw error
       return send(response,200,{data:(data||[]).map(row=>mapImages(row,640))},'public, max-age=300, s-maxage=300, stale-while-revalidate=86400, stale-if-error=604800')
     }
-    if(resource==='article'){
+    if(resource==='article'||resource==='care-article'){
       const slug=String(request.query?.slug||'').replace(/[^a-z0-9-]/gi,'')
       if(!slug)return send(response,400,{error:'Slug inválido.'},'no-store')
       const {data,error}=await db.from('news_articles').select(ARTICLE_DETAIL_FIELDS).eq('slug',slug).eq('status','published').eq('is_demo',false).maybeSingle()
       if(error)throw error
+      if(resource==='care-article')return send(response,data?200:404,{data},'no-store')
       if(!data)return send(response,404,{error:'Matéria não encontrada.'},'public, max-age=60, s-maxage=300')
       return send(response,200,{data:mapImages(data,1200)},'public, max-age=300, s-maxage=300, stale-while-revalidate=86400, stale-if-error=604800')
     }

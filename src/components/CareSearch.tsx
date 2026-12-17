@@ -3,21 +3,37 @@ import { Link } from 'react-router-dom'
 import { Crown, LoaderCircle, Mic, Send } from 'lucide-react'
 import './CareSearch.css'
 import { resolveCareTurn, interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt, careEditorialClarification, resolveCareEditorialFollowup } from '../lib/careSearch'
-import { cachedPortalArticles, getPortalArticle, listCareEditorialCatalog } from '../lib/news'
+import { cachedPortalArticles, verifyCareArticle, listCareEditorialCatalog } from '../lib/news'
+import { careBodyMatch } from '../lib/careSearch'
 import { listCareProfileContacts, searchPremiumCareCity } from '../lib/operations'
 
 type Speech = {lang:string; start():void; abort():void; onend:()=>void; onerror:()=>void; onresult:(event:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void}
 type SpeechWindow = Window & {SpeechRecognition?:new()=>Speech;webkitSpeechRecognition?:new()=>Speech}
 const modeNames:Record<string,string>={presencial:'Consultório',online:'Online',domiciliar:'A domicílio'}
+const memoryKey='materplace.maia.history.v1'
+const memoryDuration=24*60*60*1000
+type SavedArticle={title:string;slug:string;summary:string;expert:string|null}
+type SavedTurn={message:string;reply:string;article?:SavedArticle}
+type SavedConversation={expires:number;history:SavedTurn[];submitted:string;city:string;uf:string;modes:string[];awaitingCity:boolean}
+function readMaiaMemory():SavedConversation|null{
+  try{
+    const value=JSON.parse(localStorage.getItem(memoryKey)||'null') as SavedConversation|null
+    if(value&&value.expires>Date.now()&&Array.isArray(value.history)&&typeof value.submitted==='string'&&Array.isArray(value.modes))return value
+    localStorage.removeItem(memoryKey)
+  }catch{}
+  return null
+}
 
 export function CareSearch({home=false}:{home?:boolean}){
   const Heading=home?'h1':'h2'
-  const [context,setContext]=useState<ReturnType<typeof interpretCareSearch>|null>(null)
-  const [awaitingCity,setAwaitingCity]=useState(false)
+  const [saved]=useState(readMaiaMemory)
+  const [persist,setPersist]=useState(!!saved)
+  const [context,setContext]=useState<ReturnType<typeof interpretCareSearch>|null>(()=>saved?.submitted?{...interpretCareSearch(saved.submitted),city:saved.city,uf:saved.uf,modes:saved.modes}:null)
+  const [awaitingCity,setAwaitingCity]=useState(saved?.awaitingCity??false)
   const [input,setInput]=useState('')
-  const [submitted,setSubmitted]=useState('')
+  const [submitted,setSubmitted]=useState(saved?.submitted??'')
   const [lastMessage,setLastMessage]=useState('')
-  const [history,setHistory]=useState<{message:string;reply:string;article?:{title:string;slug:string;summary:string;expert:string|null}}[]>([])
+  const [history,setHistory]=useState<SavedTurn[]>(()=>saved?.history.map(({message,reply})=>({message,reply}))??[])
   const [sleepClarification,setSleepClarification]=useState(false)
   const [articles,setArticles]=useState(cachedPortalArticles)
   const editorialStarted=useRef(false)
@@ -37,13 +53,15 @@ export function CareSearch({home=false}:{home?:boolean}){
         if(score<sources[0].score*.65)break
         let expert:string|null=null
         try{
-          const full=article.content?article:await getPortalArticle(article.slug)
+          const full=await verifyCareArticle(article.slug)
           if(!active)return
+          if(!full)continue
           expert=editorialCareExcerpt(full,submitted)
+          const body=careBodyMatch(full.content,submitted)
+          const item={title:full.title,slug:full.slug,summary:body?.text||full.excerpt.trim()||`A matéria aborda: ${full.title}.`,expert}
+          if(!selected||expert)selected=item
+          if(expert)break
         }catch{failed=true;continue}
-        const item={title:article.title,slug:article.slug,summary:article.excerpt.trim()||`A matéria aborda: ${article.title}.`,expert}
-        if(!selected||expert)selected=item
-        if(expert)break
       }
       if(active){setEditorial(selected);setReadingError(failed&&!selected);setReadingBusy(false)}
     })()
@@ -52,10 +70,23 @@ export function CareSearch({home=false}:{home?:boolean}){
   const [voiceConsent,setVoiceConsent]=useState(false)
   const [listening,setListening]=useState(false)
   const [busy,setBusy]=useState(false)
-  const [notice,setNotice]=useState('')
+  const [notice,setNotice]=useState(saved?.awaitingCity?'Para buscar profissionais, me diga sua cidade ou escolha atendimento online.':'')
   const [summary,setSummary]=useState('')
   const [matches,setMatches]=useState<ReturnType<typeof rankCareCandidates>>([])
   const [alternatives,setAlternatives]=useState(false)
+  useEffect(()=>{
+    if(!persist||!lastMessage)return
+    const turns=[...history,...(lastMessage?[{message:lastMessage,reply:[summary,notice].filter(Boolean).join(' ')}]:[])]
+    if(!turns.length)return
+    try{
+      localStorage.setItem(memoryKey,JSON.stringify({expires:Date.now()+memoryDuration,history:turns.slice(-20).map(({message,reply})=>({message,reply})),submitted,city:context?.city??'',uf:context?.uf??'',modes:context?.modes??[],awaitingCity}))
+    }catch{}
+  },[persist,history,lastMessage,summary,notice,submitted,context,awaitingCity])
+  useEffect(()=>{
+    if(!submitted||editorialStarted.current)return
+    editorialStarted.current=true
+    void listCareEditorialCatalog().then(setArticles).catch(()=>{editorialStarted.current=false})
+  },[submitted])
   const weaningSearch=context?.keywords.some(word=>word.startsWith('desmam'))
   const groups=weaningSearch?[
     {label:alternatives?'Consultoria de desmame em outras modalidades':'Consultoria de desmame',entries:matches.filter(match=>match.explicitWeaning),featured:true},
@@ -86,6 +117,16 @@ export function CareSearch({home=false}:{home?:boolean}){
     <div className="care-search-brand">
       <Heading id="care-search-title">Oi, eu sou a <span className="care-title-name">Maia</span>, Assistente Virtual da Materplace. Em que posso te orientar <span className="care-title-today">hoje</span>?</Heading>
     </div>
+    <details className="care-search-memory">
+      <summary>Privacidade e histórico</summary>
+      <label><input type="checkbox" checked={persist} onChange={event=>{
+        const enabled=event.target.checked
+        if(!enabled)try{localStorage.removeItem(memoryKey)}catch{}
+        setPersist(enabled)
+      }}/> Salvar neste navegador por até 24 horas após o último uso</label>
+      <p>O histórico pode incluir informações de saúde. Só ative em um dispositivo de uso pessoal. Não é sincronizado entre dispositivos.</p>
+      <button type="button" className="btn btn-secondary btn-small" disabled={busy||listening} onClick={()=>{setPersist(false);resetConversation()}}>Excluir histórico</button>
+    </details>
     <div className={lastMessage?'care-conversation':undefined} aria-label="Conversa com o Assistente MaterPlace">
     {history.map(({message,reply,article},index)=><div className="care-dialogue-turn" key={index}>
       <div className="care-user-message"><strong>Você</strong><p>{message}</p></div>
@@ -150,6 +191,7 @@ export function CareSearch({home=false}:{home?:boolean}){
 
   function resetConversation(){
     if(busy||listening)return
+    try{localStorage.removeItem(memoryKey)}catch{}
     setContext(null);setHistory([]);setLastMessage('');setSubmitted('');setEditorial(null)
     setInput('');setSummary('');setNotice('');setAwaitingCity(false);setSleepClarification(false)
     setMatches([]);setAlternatives(false);setContacts({})
