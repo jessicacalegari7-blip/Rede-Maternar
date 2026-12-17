@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Crown, LoaderCircle, Mic, Send } from 'lucide-react'
 import './CareSearch.css'
-import { resolveCareTurn, interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt, careEditorialClarification } from '../lib/careSearch'
+import { resolveCareTurn, interpretCareSearch, rankCareCandidates, rankLocalCareAlternatives, summarizeCareSearch, relatedCareArticles, editorialCareExcerpt, careEditorialClarification, resolveCareEditorialFollowup } from '../lib/careSearch'
 import { cachedPortalArticles, getPortalArticle, listCareEditorialCatalog } from '../lib/news'
 import { listCareProfileContacts, searchPremiumCareCity } from '../lib/operations'
 
@@ -156,7 +156,7 @@ export function CareSearch({home=false}:{home?:boolean}){
         setAwaitingCity(false);setNotice(clarification)
         return
       }
-      const detail=sleepClarification&&/\b(?:acorda\w*|dorm\w*|soneca\w*|noite)\b/i.test(message)?`Sono infantil: ${message}`:message
+      const detail=sleepClarification&&/\b(?:acorda\w*|dorm\w*|soneca\w*|noite)\b/i.test(message)?`Sono infantil: ${message}`:resolveCareEditorialFollowup(message,submitted)
       setSleepClarification(false)
       const {query,askCity,refined}=resolveCareTurn(detail,context,awaitingCity)
       if(!refined)setSubmitted(detail)

@@ -1,7 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fallbackArticles} from '../api/_lib/public-content-fallback.mjs'
-import {careEditorialClarification} from '../src/lib/careSearch.ts'
+import {careEditorialClarification,resolveCareEditorialFollowup} from '../src/lib/careSearch.ts'
+
+test('Maia mantém a BCG em perguntas de seguimento e não troca por outro tema',()=>{
+  const question='quando meu bebê deve tomar?'
+  const followup=resolveCareEditorialFollowup(question,'e a BCG?')
+  assert.match(followup,/vacina bcg/i)
+  assert.equal(resolveCareEditorialFollowup('e a vacina da gripe?','e a BCG?'),'e a vacina da gripe?')
+  assert.equal(resolveCareEditorialFollowup(question,'BCG ou febre amarela?'),question)
+  const article={category:'Vacinas',status:'published',isDemo:false,excerpt:''}
+  const results=relatedCareArticles([
+    {...article,title:'Vacina BCG: entenda a cicatriz'},
+    {...article,title:'Vacina da gripe: quando tomar'},
+    {...article,title:'Vacina BCG: quando tomar'},
+  ],followup).filter(x=>x.score>0)
+  assert.deepEqual(results.map(x=>x.article.title),['Vacina BCG: quando tomar'])
+})
 import {interpretCareSearch,rankCareCandidates,rankLocalCareAlternatives,summarizeCareSearch,relatedCareArticles,editorialCareExcerpt,resolveCareTurn} from '../src/lib/careSearch.ts'
 
 for(const [initial,reply,city,mode,topic,ask] of [

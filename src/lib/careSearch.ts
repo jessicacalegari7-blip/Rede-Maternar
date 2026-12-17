@@ -11,6 +11,13 @@ const editorialThemes=[
 const editorialNoise=new Set(['quai','qual','sobre','quando','onde','saber','duvida','criar','hoje','agora','pode','podem','bebe','filho','crianca','ano','mes'])
 const vaccineNames=/\b(?:bcg|febre amarela|sarampo|catapora|varicela|gripe|influenza|meningococ\w*|pneumococ\w*|rotavirus|hepatite(?: [ab])?|poliomielite|hpv|covid|dengue|tetano|coqueluche|triplice viral|pentavalente|hexavalente|v sr|vsr)\b/g
 const vaccineNamesIn=(value:string):string[]=>value.match(vaccineNames)||[]
+const vaccineTiming=/\b(?:quando.{0,65}\b(?:tomar|aplicar|dar|receber)|(?:qual|que|com que) idade)\b/
+export function resolveCareEditorialFollowup(message:string,previous:string){
+  const current=normalize(message)
+  const last=[...new Set(vaccineNamesIn(normalize(previous))) ]
+  if(last.length!==1||vaccineNamesIn(current).length||! /^(?:e\s+)?(?:quando\b.{0,65}\b(?:tomar|aplicar|dar|receber)|(?:com |a )?(?:qual|que) idade)\s*[.!?]*$/.test(current))return message
+  return `Vacina ${last[0]}: ${message}`
+}
 const calendarTitle=/calendario vacinal|calendario (?:nacional |infantil )?de vacinas|vacinas em dia|vacina particular ou sus/
 export function careEditorialClarification(message:string){
   const normalized=normalize(message)
@@ -51,7 +58,10 @@ export function relatedCareArticles<T extends {title:string;category:string;exce
       const thematic=themes.filter(theme=>theme.test(heading)).length
       if(vaccineSearch){
         const named=vaccineNamesIn(headline)
-        if(requestedVaccines.length)return {article,score:named.some(name=>requestedVaccines.includes(name))?30+5*title+2*excerpt:0}
+        if(requestedVaccines.length){
+          const timingMatch=/\b(?:quando (?:tomar|dar|aplicar)|ao nascer|nascimento|idade|primeir\w* (?:mes|dia))\b/.test(normalize(article.title+' '+article.excerpt))
+          return {article,score:named.some(name=>requestedVaccines.includes(name))&&(!vaccineTiming.test(normalize(query))||timingMatch)?30+5*title+2*excerpt:0}
+        }
         return {article,score:calendarTitle.test(headline)&&!named.length?30+(/calendario/.test(headline)?25:0)+5*title+2*excerpt:0}
       }
       if(sleepSearch&&!editorialThemes[3].test(headline))return {article,score:0}
