@@ -59,7 +59,7 @@ export function relatedCareArticles<T extends {title:string;category:string;exce
       if(vaccineSearch){
         const named=vaccineNamesIn(headline)
         if(requestedVaccines.length){
-          const timingMatch=/\b(?:quando (?:tomar|dar|aplicar)|ao nascer|nascimento|idade|primeir\w* (?:mes|dia))\b/.test(normalize(article.title+' '+article.excerpt))
+          const timingMatch=/\b(?:quando (?:tomar|dar|aplicar)|ao nascer|nascimento|idade|primeir\w* (?:mes|dia)|a partir de (?:quantos?|\d+) (?:mes(?:es)?|anos?|semanas?|dias?))\b/.test(normalize(article.title+' '+article.excerpt))
           return {article,score:named.some(name=>requestedVaccines.includes(name))&&(!vaccineTiming.test(normalize(query))||timingMatch)?30+5*title+2*excerpt:0}
         }
         return {article,score:calendarTitle.test(headline)&&!named.length?30+(/calendario/.test(headline)?25:0)+5*title+2*excerpt:0}

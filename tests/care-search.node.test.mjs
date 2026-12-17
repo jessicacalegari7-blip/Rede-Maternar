@@ -3,6 +3,13 @@ import assert from 'node:assert/strict'
 import {fallbackArticles} from '../api/_lib/public-content-fallback.mjs'
 import {careEditorialClarification,resolveCareEditorialFollowup} from '../src/lib/careSearch.ts'
 
+test('Maia indica a matéria da gripe que usa “a partir de quantos meses”',()=>{
+  const question=resolveCareEditorialFollowup('quando meu bebê deve tomar?','e a vacina da gripe?')
+  const [result]=relatedCareArticles(fallbackArticles(),question)
+  assert.ok(result.score>0)
+  assert.match(result.article.slug,/^vacina-da-gripe-infantil-a-partir-de-quantos-meses/)
+})
+
 test('Maia mantém a BCG em perguntas de seguimento e não troca por outro tema',()=>{
   const question='quando meu bebê deve tomar?'
   const followup=resolveCareEditorialFollowup(question,'e a BCG?')
